@@ -91,8 +91,10 @@ with tabs[0]:
             else:
                 st.caption(f"A stays whenever the chance of the same city is at least "
                            f"**{cut:.0%}** (5/9 ≈ 56% for the example couple).")
+        holds = A["c"] > A["v"] - A["o"] + res["pA"]
         st.caption(f"Break-up condition (Scenario 2 form): c > v − o + p, i.e. "
-                   f"{A['c']:g} > {A['v'] - A['o'] + res['pA']:.2f}.")
+                   f"{A['c']:g} > {A['v'] - A['o'] + res['pA']:.2f}: "
+                   f"{'holds, so A breaks up' if holds else 'does not hold, so A would stay'}.")
 
     # Δ as a function of P(same city)
     xs = np.linspace(0, 1, 101)
@@ -102,9 +104,10 @@ with tabs[0]:
         x=alt.X("P(same city):Q", axis=alt.Axis(format="%")),
         y=alt.Y("Δ for A:Q", title="Δ for A"),
         tooltip=[alt.Tooltip("P(same city):Q", format=".0%"), alt.Tooltip("Δ for A:Q", format="+.2f")])
-    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#888", strokeDash=[4, 3]).encode(y="y:Q")
-    now = alt.Chart(pd.DataFrame({"x": [A["pi"]], "y": [res["dA"]]})).mark_point(
-        color=C1, size=120, filled=True, stroke="white", strokeWidth=2).encode(x="x:Q", y="y:Q")
+    zero = alt.Chart(pd.DataFrame({"Δ for A": [0]})).mark_rule(color="#888", strokeDash=[4, 3]).encode(y="Δ for A:Q")
+    now = alt.Chart(pd.DataFrame({"P(same city)": [A["pi"]], "Δ for A": [res["dA"]]})).mark_point(
+        color=C1, size=120, filled=True, stroke="white", strokeWidth=2).encode(
+        x="P(same city):Q", y="Δ for A:Q")
     st.altair_chart((line + zero + now).properties(
         height=260, title="Δ for A vs. chance of the same city (stay above the dashed line)"))
 
@@ -200,8 +203,9 @@ with tabs[3]:
         n = st.slider("Number of partners n", 2, 100, 10)
         best = S.secretary_best_skip(n)
         k = st.slider("Reject the first k", 0, n - 1, best)
+        gap = S.secretary_p_win(n, k) - S.secretary_p_win(n, best)
         st.metric("P(pick the very best)", f"{S.secretary_p_win(n, k):.1%}",
-                  delta=f"{S.secretary_p_win(n, k) - S.secretary_p_win(n, best):+.1%} vs. optimal")
+                  delta=None if k == best else f"{gap:+.1%} vs. optimal")
         st.success(f"Solution: skip **{best}** of {n} ({best / n:.0%}), "
                    f"win **{S.secretary_p_win(n, best):.1%}**. As n grows → 1/e ≈ 36.8%.")
         d = pd.DataFrame({"k": range(n), "P(win)": [S.secretary_p_win(n, j) for j in range(n)]})
@@ -223,7 +227,8 @@ with tabs[3]:
         ch = alt.Chart(d).mark_line(strokeWidth=2).encode(
             x=alt.X("x:Q", title="Explore fraction"),
             y=alt.Y("P:Q", title="P(pick the best)", axis=alt.Axis(format="%")),
-            color=alt.Color("curve:N", scale=alt.Scale(range=[C2, C1]), legend=alt.Legend(orient="bottom")),
+            color=alt.Color("curve:N", scale=alt.Scale(domain=[f"q = {q:.2f}", "classic (q = 1)"], range=[C2, C1]),
+                            legend=alt.Legend(orient="bottom", title=None)),
             tooltip=[alt.Tooltip("x:Q", format=".2f"), alt.Tooltip("P:Q", format=".1%"), "curve"])
         pt = alt.Chart(pd.DataFrame({"x": [xstar], "P": [xstar]})).mark_point(
             size=120, filled=True, color=C2, stroke="white", strokeWidth=2).encode(x="x:Q", y="P:Q")
@@ -292,9 +297,10 @@ with tabs[4]:
         bt = df.loc[df.p_top10_partner.idxmax()]
         st.markdown("**Solution for this market**")
         m = st.columns(2)
-        m[0].metric("Best average payoff", bp.Strategy, f"{bp.avg_payoff:.2f} per period", delta_color="off")
-        m[1].metric("Best chance of a top-10% partner", bt.Strategy, f"{bt.p_top10_partner:.1%}",
-                    delta_color="off")
+        m[0].metric("Best average payoff", bp.Strategy)
+        m[0].caption(f"{bp.avg_payoff:.2f} per period")
+        m[1].metric("Best chance of a top-10% partner", bt.Strategy)
+        m[1].caption(f"{bt.p_top10_partner:.1%}")
         if add_3b:
             q = L.market_q(R)
             st.caption(f"Market q (share of partners who would stay) = {q:.2f} → "
@@ -305,12 +311,12 @@ with tabs[4]:
         def bar(col, title, fmt):
             d = df[["Strategy", col]].copy()
             base_ = alt.Chart(d).encode(
-                y=alt.Y("Strategy:N", sort=list(pretty.values()), title=None),
+                y=alt.Y("Strategy:N", sort=list(pretty.values()), title=None, axis=alt.Axis(labelLimit=260)),
                 x=alt.X(f"{col}:Q", title=title, axis=alt.Axis(format=fmt)),
                 tooltip=["Strategy", alt.Tooltip(f"{col}:Q", format=fmt)])
             b = base_.mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, height=18).encode(
                 color=alt.Color("Strategy:N", scale=colors, legend=None))
-            t = base_.mark_text(align="left", dx=4, color="#444").encode(
+            t = base_.mark_text(align="left", dx=4, color="#9c9c9c", fontSize=12).encode(
                 text=alt.Text(f"{col}:Q", format=fmt))
             return (b + t).properties(height=40 * len(d), title=title)
 
