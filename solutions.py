@@ -36,9 +36,9 @@ def stage_game(A: dict, B: dict) -> dict:
 
     steps = [
         f"B moves last. If A stayed, B compares staying ({stay_B:.2f}) with single "
-        f"life ({B['o']:.2f}): $\\Delta_B$ = {dB:+.2f}, so B {'stays' if b_stays else 'leaves'}.",
+        f"life ({B['o']:.2f}): B's net gain from staying ($\\Delta_B$) = {dB:+.2f}, so B {'stays' if b_stays else 'leaves'}.",
         (f"A sees that coming. B would stay, so A compares staying ({stay_A:.2f}) with "
-         f"single life ({A['o']:.2f}): $\\Delta_A$ = {dA:+.2f}, so A {'stays' if a_stays else 'leaves'}."
+         f"single life ({A['o']:.2f}): A's net gain from staying ($\\Delta_A$) = {dA:+.2f}, so A {'stays' if a_stays else 'leaves'}."
          if b_stays else
          "A sees that coming. B would leave anyway, so A's choice doesn't matter: it's over."),
     ]

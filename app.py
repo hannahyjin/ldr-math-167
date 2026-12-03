@@ -33,17 +33,27 @@ def verdict(ok: bool, yes: str, no: str):
 
 st.title("Long-distance relationships: a game-theory explorer")
 
-tabs = st.tabs(["1 · Core model (Scenarios 1–2)", "2 · Scenario 3: the promise",
-                "3 · Two selves", "4 · Secretary problem", "5 · Simulation"])
+tabs = st.tabs(["1 · Core model (Scenarios 1–2)", "2 · Core model (Scenario 3): The Promise",
+                "3 · Current vs. Future Self", "4 · Secretary problem", "5 · Simulation"])
 
 # =========================================================================
 # 1. CORE MODEL
 # =========================================================================
 with tabs[0]:
     st.subheader("The stage game: A moves first, B responds")
-    st.markdown(r"Each partner stays only if $\Delta = v - c + p - o \ge 0$, where "
+    st.markdown(r"Each partner stays only if their net gain from staying ($\Delta = v - c + p - o$) is at least 0, where "
                 r"$p$ = P(same city) × gain after graduation. Solved by backward induction.")
 
+    with st.expander("What the variables mean", expanded=True):
+        st.markdown(
+            "| Symbol | Meaning |\n|---|---|\n"
+            "| $v$ | Value of the relationship during college (support, companionship) |\n"
+            "| $c$ | Cost of the distance (flights, missing campus life) |\n"
+            "| $o$ | Outside option: how good being single or dating someone nearby would be |\n"
+            "| $\\pi$ | Chance of ending up in the same city after graduation |\n"
+            "| $g$ | How much better being together after graduation is than being single |\n"
+            "| $p = \\pi \\times g$ | Future bonus: the expected value of being together later |\n"
+            "| $\\Delta = v - c + p - o$ | Net gain from staying: positive means stay, negative means break up |")
     preset = st.radio("Start from", ["Scenario 1: converging careers (90%)",
                                      "Scenario 2: diverging careers (5%)", "Custom"],
                       horizontal=True, key="core_preset")
@@ -73,8 +83,8 @@ with tabs[0]:
     with colR:
         st.markdown("**Solution**")
         m1, m2 = st.columns(2)
-        m1.metric(r"$\Delta_A$", f"{res['dA']:+.2f}", help=f"Future bonus for A: p = {res['pA']:.2f}")
-        m2.metric(r"$\Delta_B$", f"{res['dB']:+.2f}", help=f"Future bonus for B: p = {res['pB']:.2f}")
+        m1.metric(r"A's net gain from staying ($\Delta_A$)", f"{res['dA']:+.2f}", help=f"Future bonus for A: p = {res['pA']:.2f}")
+        m2.metric(r"B's net gain from staying ($\Delta_B$)", f"{res['dB']:+.2f}", help=f"Future bonus for B: p = {res['pB']:.2f}")
         for i, s_ in enumerate(res["steps"], 1):
             st.markdown(f"{i}. {s_}")
         verdict(res["together"],
@@ -96,20 +106,37 @@ with tabs[0]:
                    f"{A['c']:g} > {A['v'] - A['o'] + res['pA']:.2f}: "
                    f"{'holds, so A breaks up' if holds else 'does not hold, so A would stay'}.")
 
-    # Δ as a function of P(same city)
+    # ---- Chart: A's net gain from staying as the chance of the same city changes
+    st.markdown("**How A's decision depends on the chance of ending up in the same city**")
+    X, Y = "Chance of ending up in the same city", "A's net gain from staying (Δ)"
     xs = np.linspace(0, 1, 101)
-    df = pd.DataFrame({"P(same city)": xs,
-                       "Δ for A": [L.delta(A["v"], A["c"], x * A["g"], A["o"]) for x in xs]})
+    df = pd.DataFrame({X: xs, Y: [L.delta(A["v"], A["c"], x * A["g"], A["o"]) for x in xs]})
     line = alt.Chart(df).mark_line(color=C1, strokeWidth=2).encode(
-        x=alt.X("P(same city):Q", axis=alt.Axis(format="%")),
-        y=alt.Y("Δ for A:Q", title="Δ for A"),
-        tooltip=[alt.Tooltip("P(same city):Q", format=".0%"), alt.Tooltip("Δ for A:Q", format="+.2f")])
-    zero = alt.Chart(pd.DataFrame({"Δ for A": [0]})).mark_rule(color="#888", strokeDash=[4, 3]).encode(y="Δ for A:Q")
-    now = alt.Chart(pd.DataFrame({"P(same city)": [A["pi"]], "Δ for A": [res["dA"]]})).mark_point(
-        color=C1, size=120, filled=True, stroke="white", strokeWidth=2).encode(
-        x="P(same city):Q", y="Δ for A:Q")
-    st.altair_chart((line + zero + now).properties(
-        height=260, title="Δ for A vs. chance of the same city (stay above the dashed line)"))
+        x=alt.X(f"{X}:Q", axis=alt.Axis(format="%"), title=X),
+        y=alt.Y(f"{Y}:Q", title=Y, scale=alt.Scale(zero=True)),
+        tooltip=[alt.Tooltip(f"{X}:Q", format=".0%"), alt.Tooltip(f"{Y}:Q", format="+.2f")])
+    zero = alt.Chart(pd.DataFrame({Y: [0], "lab": ["0 = staying and being single are equal"]})).mark_rule(
+        color="#888", strokeDash=[4, 3]).encode(y=f"{Y}:Q")
+    zero_lab = alt.Chart(pd.DataFrame({X: [0.0], Y: [0], "lab": ["0: staying = being single"]})).mark_text(
+        align="left", dy=-7, dx=4, color="#9c9c9c", fontSize=11).encode(x=f"{X}:Q", y=f"{Y}:Q", text="lab")
+    now = alt.Chart(pd.DataFrame({X: [A["pi"]], Y: [res["dA"]], "lab": ["current settings"]})).mark_point(
+        color=C1, size=120, filled=True, stroke="white", strokeWidth=2).encode(x=f"{X}:Q", y=f"{Y}:Q")
+    now_lab = alt.Chart(pd.DataFrame({X: [A["pi"]], Y: [res["dA"]], "lab": ["current settings"]})).mark_text(
+        align="right" if A["pi"] > 0.7 else "left", dx=-10 if A["pi"] > 0.7 else 10, dy=-10,
+        color="#9c9c9c", fontSize=11).encode(x=f"{X}:Q", y=f"{Y}:Q", text="lab")
+    layers = line + zero + zero_lab + now + now_lab
+    if cut is not None and 0 < cut < 1:
+        cross = pd.DataFrame({X: [cut], Y: [0], "lab": [f"break-even: {cut:.0%}"]})
+        layers = layers + alt.Chart(cross).mark_rule(color="#9c9c9c", strokeDash=[2, 2]).encode(x=f"{X}:Q") \
+            + alt.Chart(cross).mark_text(align="left", dx=4, dy=14, color="#9c9c9c", fontSize=11).encode(
+                x=f"{X}:Q", y=f"{Y}:Q", text="lab")
+    st.altair_chart(layers.properties(height=280))
+    st.caption(
+        "The line shows A's net gain from staying (Δ = v − c + p − o) for every possible chance of "
+        "ending up in the same city, keeping A's other sliders fixed. Above the dashed line (Δ > 0), "
+        "staying beats being single, so A stays; below it, A breaks up. The dot is the current "
+        "slider setting. A higher chance of the same city raises the future bonus p, so the line "
+        "slopes up; where it crosses 0 is the smallest chance A needs to stay.")
 
 # =========================================================================
 # 2. SCENARIO 3
@@ -119,6 +146,14 @@ with tabs[1]:
     st.markdown("Only A can move to B's city after graduation, at career cost **r**. "
                 "Without commitment B decides first, then A decides at graduation. "
                 "With commitment A moves first (accepts a job, signs a lease).")
+    with st.expander("What the variables mean", expanded=True):
+        st.markdown(
+            "| Symbol | Meaning |\n|---|---|\n"
+            "| $v$, $c$, $o$ | Value now, distance cost and single life, as in the core model (one value per partner) |\n"
+            "| $g$ | Gain from being together after graduation |\n"
+            "| $r$ | A's career cost of moving to B's city |\n"
+            "| $g_A - r$ | What moving is worth to A at graduation: A moves only if this is at least 0 |\n"
+            "| Commitment | Moving first (job, lease) so B can believe the promise |")
     c1, c2, c3 = st.columns([1, 1, 1.5])
     with c1:
         st.markdown("**A (could move)**")
@@ -158,9 +193,21 @@ with tabs[1]:
 # 3. TWO SELVES
 # =========================================================================
 with tabs[2]:
-    st.subheader("Current self vs. future self")
-    st.markdown(r"Split $o = o_N + o_L$. Self-now: $\Delta_N = v - c - o_N$. "
-                r"Self-later: $\Delta_L = p - o_L$. Stay if $(1 - \lambda)\Delta_N + \lambda\Delta_L \ge 0$.")
+    st.subheader("Current vs. Future Self")
+    st.markdown(r"Split $o = o_N + o_L$. Self-now's net gain from staying ($\Delta_N = v - c - o_N$). "
+                r"Self-later's net gain from staying ($\Delta_L = p - o_L$). "
+                r"Stay if the weighted gain $(1 - \lambda)\Delta_N + \lambda\Delta_L \ge 0$.")
+    with st.expander("What the variables mean", expanded=True):
+        st.markdown(
+            "| Symbol | Meaning |\n|---|---|\n"
+            "| Self-now | The college self: feels $v$ and $c$ |\n"
+            "| Self-later | The post-graduation self: collects the future bonus $p$ |\n"
+            "| $o_N$ | Part of the outside option felt by Self-now (single life on campus) |\n"
+            "| $o_L$ | Part felt by Self-later (search time lost by staying); $o = o_N + o_L$ |\n"
+            "| $\\Delta_N = v - c - o_N$ | Self-now's net gain from staying |\n"
+            "| $\\Delta_L = p - o_L$ | Self-later's net gain from staying |\n"
+            "| $\\lambda$ | Weight on Self-later, from 0 to 1 (fling: small, serious: large) |\n"
+            "| $\\lambda^*$ | Switch point: the weight where the decision flips |")
     c1, c2 = st.columns([1, 1.5])
     with c1:
         v = st.slider("v", 0.0, 15.0, 6.0, 0.5, key="ts_v")
@@ -172,8 +219,8 @@ with tabs[2]:
     ts = S.two_selves(v, c, p, o, lam, share)
     with c2:
         m = st.columns(4)
-        m[0].metric(r"$\Delta_N$ (Self-now)", f"{ts['d_n']:+.2f}")
-        m[1].metric(r"$\Delta_L$ (Self-later)", f"{ts['d_l']:+.2f}")
+        m[0].metric(r"Self-now's net gain ($\Delta_N$)", f"{ts['d_n']:+.2f}")
+        m[1].metric(r"Self-later's net gain ($\Delta_L$)", f"{ts['d_l']:+.2f}")
         m[2].metric("Weighted gain", f"{ts['gain']:+.2f}")
         m[3].metric(r"Switch point $\lambda^*$", "—" if ts["lam_star"] is None else f"{ts['lam_star']:.2f}")
         verdict(ts["stay"], f"At λ = {lam:.2f}: stay.", f"At λ = {lam:.2f}: break up.")
@@ -197,6 +244,14 @@ with tabs[2]:
 # =========================================================================
 with tabs[3]:
     st.subheader("Secretary problem")
+    with st.expander("What the variables mean", expanded=True):
+        st.markdown(
+            "| Symbol | Meaning |\n|---|---|\n"
+            "| $n$ | Number of partners you will meet |\n"
+            "| $k$ | How many you reject at the start, no matter what (exploring) |\n"
+            "| Record | A partner better than everyone you have seen so far |\n"
+            "| $q$ | Chance that a partner says yes when you try to commit |\n"
+            "| Explore fraction | Share of your dating window spent exploring before you will commit |")
     c1, c2 = st.columns(2)
     with c1:
         st.markdown("**Classic rule: reject the first k, then take the next record**")
@@ -241,8 +296,20 @@ with tabs[3]:
 with tabs[4]:
     st.subheader("Simulation: 5 strategies in one dating market")
     st.markdown("Each simulated student meets partners over the window. Every period of a "
-                r"relationship is the core model's stage game; B stays iff $\Delta_B \ge 0$. Every strategy "
+                r"relationship is the core model's stage game; B stays iff B's net gain from staying ($\Delta_B$) is at least 0. Every strategy "
                 "faces the same partners.")
+    with st.expander("What the strategies and results mean", expanded=True):
+        st.markdown(
+            "| Term | Meaning |\n|---|---|\n"
+            "| 1 Always stay | Never break up |\n"
+            "| 2 Always leave | Always break up (stays single) |\n"
+            "| 3 Secretary | Reject everyone for the first 37% of the window, then commit to the next partner better than all before |\n"
+            "| 3b Secretary (q-adjusted) | Same, but explores less when partners are likely to say no |\n"
+            "| 4 Threshold | Stay if your net gain from staying ($\\Delta$) is at least 0 |\n"
+            "| 5 Future self | Stay if the weighted gain $(1-\\lambda)\\Delta_N + \\lambda\\Delta_L \\ge 0$ |\n"
+            "| Average payoff | Average value per period: $v - c + p$ while together, $o$ while single |\n"
+            "| P(top-10% partner) | Chance of ending with a partner in the top 10% of the pool (ranked by $v + p$) |\n"
+            "| Relationship length | Average number of periods a relationship lasts |")
     base = {R.name: R for R in L.REGIMES}
     c1, c2 = st.columns([1, 2])
     with c1:
