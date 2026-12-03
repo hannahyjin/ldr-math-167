@@ -108,13 +108,14 @@ with tabs[0]:
 
     # ---- Chart: A's net gain from staying as the chance of the same city changes
     st.markdown("**How A's decision depends on the chance of ending up in the same city**")
-    X, Y = "Chance of ending up in the same city", "A's net gain from staying (Δ)"
+    X, Y = "pi", "gain"   # simple field names (an apostrophe in a field name breaks the chart)
+    XT, YT = "Chance of ending up in the same city", "A's net gain from staying (Δ)"
     xs = np.linspace(0, 1, 101)
     df = pd.DataFrame({X: xs, Y: [L.delta(A["v"], A["c"], x * A["g"], A["o"]) for x in xs]})
     line = alt.Chart(df).mark_line(color=C1, strokeWidth=2).encode(
-        x=alt.X(f"{X}:Q", axis=alt.Axis(format="%"), title=X),
-        y=alt.Y(f"{Y}:Q", title=Y, scale=alt.Scale(zero=True)),
-        tooltip=[alt.Tooltip(f"{X}:Q", format=".0%"), alt.Tooltip(f"{Y}:Q", format="+.2f")])
+        x=alt.X(f"{X}:Q", axis=alt.Axis(format="%"), title=XT),
+        y=alt.Y(f"{Y}:Q", title=YT, scale=alt.Scale(zero=True)),
+        tooltip=[alt.Tooltip(f"{X}:Q", format=".0%", title=XT), alt.Tooltip(f"{Y}:Q", format="+.2f", title=YT)])
     zero = alt.Chart(pd.DataFrame({Y: [0], "lab": ["0 = staying and being single are equal"]})).mark_rule(
         color="#888", strokeDash=[4, 3]).encode(y=f"{Y}:Q")
     zero_lab = alt.Chart(pd.DataFrame({X: [0.0], Y: [0], "lab": ["0: staying = being single"]})).mark_text(
