@@ -65,8 +65,8 @@ with tabs[0]:
             "| $\\pi$ | Chance of the same city (job offers, grad school, where each partner's career leads) |\n"
             "| $p = \\pi g$ | Future bonus: what the relationship's future is worth today |\n"
             "| $\\Delta = v - c + p - o$ | Payoff from staying: positive means stay, negative means break up |")
-    preset = st.radio("Start from", ["Scenario 1: converging careers (90%)",
-                                     "Scenario 2: diverging careers (5%)", "Custom"],
+    preset = st.radio("Start from", ["Scenario 1: converging careers (π = 90%)",
+                                     "Scenario 2: diverging careers (π = 5%)", "Custom"],
                       horizontal=True, key="core_preset")
     pi0 = 0.9 if preset.startswith("Scenario 1") else 0.05
     same = st.checkbox("Same values for both partners (as in the core model's example)", value=True)
