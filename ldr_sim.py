@@ -22,10 +22,9 @@ STATUS OF EACH PIECE
     partner B rule ............. Anthony's backward induction (final)
     strategy 1 always stay ..... final
     strategy 2 always leave .... final
-    strategy 3 secretary ....... final (spec approved by Alex)
-    strategy 4 threshold ....... final (Anthony: stay if Delta >= 0)
-    strategy 5 future-self ..... Lloyd's spec (only P_SERIOUS still open)
-    "top-10% partner" .......... final (Alex: top 10% of pool by v + p)
+    strategy 3 threshold ....... final (core model: stay if Delta >= 0)
+    strategy 4 future-self ..... current vs. future selves (P_SERIOUS open)
+    "top-10% partner" .......... top 10% of the pool by v + p
     distributions/regimes ...... PLACEHOLDER: invented numbers, group to decide
 
 Run:  python3 ldr_sim.py            (writes results.csv, prints a table)
@@ -33,7 +32,6 @@ Run:  python3 ldr_sim.py            (writes results.csv, prints a table)
 
 from __future__ import annotations
 
-import functools
 import math
 from dataclasses import dataclass, field, replace
 
@@ -128,10 +126,9 @@ def draw_side(rng: np.random.Generator, R: Regime) -> Side:
 
 
 def partner_quality(pi: float, a: Side) -> float:
-    """Alex (approved): partners are ranked by A's long-run value, v + p.
-    One common ranking, as in Alex's corollary. Used both by the secretary
-    rule and by the top-10% metric. (Distance cost is excluded because it
-    ends at graduation.)"""
+    """A's long-run value of the partner, v + p, used to rank partners for
+    the top-10% metric. (Distance cost is excluded because it ends at
+    graduation.)"""
     return a.v + future_bonus(pi, a.g)
 
 
@@ -148,7 +145,7 @@ def draw_partner(rng: np.random.Generator, R: Regime) -> Partner:
 
 
 def top10_cutoff(R: Regime, n: int = 200_000, seed: int = 0) -> float:
-    """Alex (approved): a "top-10%" partner is in the top 10% of this
+    """A "top-10%" partner is in the top 10% of this
     regime's partner pool by partner_quality (v + p)."""
     rng = np.random.default_rng(seed)
     pi = rng.beta(*R.pi_beta, size=n)
@@ -192,90 +189,10 @@ class AlwaysLeave(Strategy):
         return False
 
 
-class SecretaryRule(Strategy):
-    """Strategy 3: secretary rule. FINAL (spec approved by Alex).
-
-    Time-based 1/e rule (Alex's corollary, Section 3; Bruss 1984):
-      - Ranking: partner_quality = v + p (one common ranking).
-      - Exploration: before period T/e, meet each partner, note their quality,
-        and leave immediately (reject on sight); remember the best seen.
-      - After the cutoff: commit to the first partner whose quality beats
-        everyone seen so far; leave anyone who doesn't.
-      - Once committed, always stay. If the partner leaves (B's choice or
-        turnover), keep searching and commit to the next record.
-      - No recall of past partners. If no record ever arrives, end single.
-    """
-
-    name = "3_secretary"
-
-    def __init__(self, cutoff_frac: float = 1 / math.e):
-        # Share of the window spent exploring. 1/e is Alex's approved value;
-        # other values are used only by the cutoff sweep (extras.py).
-        self.cutoff_frac = cutoff_frac
-
-    def reset(self, R):
-        super().reset(R)
-        self.cutoff = self.cutoff_frac * R.T
-        self.best_seen = -math.inf
-        self.committed_to = None
-
-    def on_meet(self, partner, t):
-        if t >= self.cutoff and partner.quality > self.best_seen:
-            self.committed_to = partner
-        self.best_seen = max(self.best_seen, partner.quality)
-
-    def stay(self, partner, t):
-        if partner is self.committed_to:
-            return True
-        return False  # exploring, or not a record: move on
-
-
-@functools.lru_cache(maxsize=None)
-def market_q(R: Regime, n: int = 200_000, seed: int = 1) -> float:
-    """Share of partners in this regime who would choose "stay" in Anthony's
-    stage game, i.e. P(Delta_B >= 0) for a random partner. This is Alex's
-    acceptance probability q (corollary Section 2), set by the inner game
-    (corollary Section 10)."""
-    rng = np.random.default_rng(seed)
-    pi = rng.beta(*R.pi_beta, size=n)
-    v = rng.normal(R.v_mean, R.v_sd, size=n)
-    c = np.maximum(0.0, rng.normal(R.c_mean, R.c_sd, size=n))
-    g = rng.normal(R.g_mean, R.g_sd, size=n)
-    o = rng.normal(R.o_mean, R.o_sd, size=n)
-    return float(np.mean(v - c + pi * g - o >= 0))
-
-
-def smith_cutoff(q: float) -> float:
-    """Alex Section 2 (Smith 1975): optimal explore fraction q^(1/(1-q));
-    tends to 1/e as q -> 1."""
-    return 1 / math.e if q >= 1 - 1e-9 else q ** (1 / (1 - q))
-
-
-class SecretaryAdjusted(SecretaryRule):
-    """Variant 3b (extra analysis, not one of the 5 main strategies).
-
-    Same as Alex's strategy 3, but the explore fraction moves from 1/e to
-    q^(1/(1-q)), where q is the share of partners in this market who would
-    stay (from Anthony's stage game). Tests Alex's claim that the inner game
-    sets q and the outer search should use it. A is assumed to know the
-    market's q (not learned from experience).
-    """
-
-    name = "3b_secretary_q_adjusted"
-
-    def __init__(self):
-        super().__init__()
-
-    def reset(self, R):
-        self.q = market_q(R)
-        self.cutoff_frac = smith_cutoff(self.q)
-        super().reset(R)
-
-
 class Threshold(Strategy):
-    """Strategy 4 (Anthony's handoff): stay iff Delta_A >= cutoff."""
+    """Strategy 3: threshold (the core model's rule): stay iff Delta_A >= cutoff."""
 
-    name = "4_threshold"
+    name = "3_threshold"
 
     def __init__(self, cutoff: float = 0.0):
         self.cutoff = cutoff
@@ -286,7 +203,7 @@ class Threshold(Strategy):
 
 
 class FutureSelfWeighted(Strategy):
-    """Strategy 5: future-self weighted. Lloyd's spec (Current vs. Future Self).
+    """Strategy 4: future-self weighted. Lloyd's spec (Current vs. Future Self).
 
       Split the outside option o = o_N + o_L  (o_N = single life for the
       college self, o_L = search time lost by the later self), then
@@ -295,14 +212,14 @@ class FutureSelfWeighted(Strategy):
       Stay iff  (1 - lam) * Delta_N + lam * Delta_L >= 0,
       where lam is the weight on Self_later, set by the relationship type:
           fling   lam = 0.2      serious   lam = 0.8   (Lloyd's example values)
-      lam = 1/2 gives Delta/2, i.e. exactly strategy 4 (Anthony's rule).
+      lam = 1/2 gives Delta/2, i.e. exactly strategy 3 (the core model's rule).
       o is split evenly (O_NOW_SHARE = 0.5), as in Lloyd's example.
       The commitment device is analyzed in Lloyd's section, not used here.
     Still open (Lloyd's doc doesn't say): P_SERIOUS, the share of serious
     relationships (currently 0.5, type known to A).
     """
 
-    name = "5_future_self"
+    name = "4_future_self"
     LAMBDA = {"fling": 0.2, "serious": 0.8}  # weight on Self_later
     O_NOW_SHARE = 0.5                        # o_N = O_NOW_SHARE * o
 
@@ -321,7 +238,7 @@ class FutureSelfWeighted(Strategy):
         return self.weighted_gain(s.v, s.c, p, s.o, lam) >= 0.0
 
 
-STRATEGIES = [AlwaysStay, AlwaysLeave, SecretaryRule, Threshold, FutureSelfWeighted]
+STRATEGIES = [AlwaysStay, AlwaysLeave, Threshold, FutureSelfWeighted]
 
 # ---------------------------------------------------------------------------
 # 5. One student's life
@@ -402,7 +319,7 @@ def simulate_life(strategy: Strategy, R: Regime, seed) -> LifeResult:
 def run(n_students: int = 5000, seed: int = 167, strategies=None,
         regimes=None) -> pd.DataFrame:
     """strategies: list of zero-argument callables returning a Strategy
-    (classes work). Default: the 5 main strategies.
+    (classes work). Default: the 4 main strategies.
     regimes: list of Regime. Default: the 4 main regimes."""
     strategies = STRATEGIES if strategies is None else strategies
     regimes = REGIMES if regimes is None else regimes
@@ -428,7 +345,6 @@ def run(n_students: int = 5000, seed: int = 167, strategies=None,
                 "p_top10_partner": top / n_students,
                 "p_with_partner_at_end": ended_with / n_students,
                 "avg_rel_length": np.mean(lens) if lens else 0.0,
-                "cutoff_frac": getattr(strat, "cutoff_frac", np.nan),
             })
     return pd.DataFrame(rows)
 

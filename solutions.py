@@ -6,7 +6,6 @@ Pure Python (no Streamlit), so it can be tested on its own.
   same_city_cutoff .. Anthony: chance of the same city needed to stay
   promise_game ...... Anthony, Scenario 3 (+ Lloyd's self-commitment view)
   two_selves ........ Lloyd: Delta_N, Delta_L, weighted gain, switch point
-  secretary_* ....... Alex: exact classic rule, large-n curve, Smith cutoff
 """
 
 from __future__ import annotations
@@ -128,36 +127,3 @@ def two_selves(v, c, p, o, lam, o_now_share=0.5) -> dict:
         quadrant = "Conflict: leave too early (Self-now wants to leave, Self-later to stay)"
     return {"o_n": o_n, "o_l": o_l, "d_n": d_n, "d_l": d_l, "gain": gain,
             "stay": gain >= 0, "lam_star": lam_star, "quadrant": quadrant}
-
-
-# ---------------------------------------------------------------- Alex
-
-
-def secretary_p_win(n: int, skip: int) -> float:
-    """Classic secretary problem: P(pick the best) when rejecting the first
-    `skip` candidates and then taking the first record (Alex Section 1)."""
-    r = skip + 1
-    if r == 1:
-        return 1 / n
-    return (r - 1) / n * sum(1 / (i - 1) for i in range(r, n + 1))
-
-
-def secretary_best_skip(n: int) -> int:
-    return max(range(n), key=lambda s: secretary_p_win(n, s))
-
-
-def secretary_curve(x: float) -> float:
-    """Large-n win probability with explore fraction x: -x ln x."""
-    return 0.0 if x <= 0 else -x * math.log(x)
-
-
-def smith_win(x: float, q: float) -> float:
-    """Alex Section 2: P(x) = q (x^q - x) / (1 - q); q = 1 gives -x ln x."""
-    if x <= 0:
-        return 0.0
-    if q >= 1 - 1e-9:
-        return secretary_curve(x)
-    return q * (x ** q - x) / (1 - q)
-
-
-smith_cutoff = L.smith_cutoff

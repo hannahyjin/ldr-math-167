@@ -4,12 +4,11 @@ Math 167 Final Project: interactive explorer.
 Run:   pip install streamlit numpy pandas altair
        streamlit run app.py
 
-Tabs: Core model (Scenarios 1-2) · Scenario 3 (promise) · Two selves
-      · Secretary problem · Simulation (strategies x markets)
+Tabs: Core model (Scenarios 1-2) · Scenario 3 (promise) · Current vs. future self
+      · Simulation (4 strategies x 4 markets)
 All math comes from ldr_sim.py and solutions.py, the same code as the paper.
 """
 
-import math
 from dataclasses import replace
 
 import altair as alt
@@ -34,7 +33,7 @@ def verdict(ok: bool, yes: str, no: str):
 st.title("Long-distance relationships: a game-theory explorer")
 
 tabs = st.tabs(["1 · Core model (Scenarios 1–2)", "2 · Core model (Scenario 3): The Promise",
-                "3 · Current vs. Future Self", "4 · Secretary problem", "5 · Simulation"])
+                "3 · Current vs. Future Self", "4 · Simulation"])
 
 # =========================================================================
 # 1. CORE MODEL
@@ -241,61 +240,10 @@ with tabs[2]:
         st.altair_chart((ch + zero).properties(height=220, title="Stay above the dashed line"))
 
 # =========================================================================
-# 4. SECRETARY PROBLEM
+# 4. SIMULATION
 # =========================================================================
 with tabs[3]:
-    st.subheader("Secretary problem")
-    with st.expander("What the variables mean", expanded=True):
-        st.markdown(
-            "| Symbol | Meaning |\n|---|---|\n"
-            "| $n$ | Number of partners you will meet |\n"
-            "| $k$ | How many you reject at the start, no matter what (exploring) |\n"
-            "| Record | A partner better than everyone you have seen so far |\n"
-            "| $q$ | Chance that a partner says yes when you try to commit |\n"
-            "| Explore fraction | Share of your dating window spent exploring before you will commit |")
-    c1, c2 = st.columns(2)
-    with c1:
-        st.markdown("**Classic rule: reject the first k, then take the next record**")
-        n = st.slider("Number of partners n", 2, 100, 10)
-        best = S.secretary_best_skip(n)
-        k = st.slider("Reject the first k", 0, n - 1, best)
-        gap = S.secretary_p_win(n, k) - S.secretary_p_win(n, best)
-        st.metric("P(pick the very best)", f"{S.secretary_p_win(n, k):.1%}",
-                  delta=None if k == best else f"{gap:+.1%} vs. optimal")
-        st.success(f"Solution: skip **{best}** of {n} ({best / n:.0%}), "
-                   f"win **{S.secretary_p_win(n, best):.1%}**. As n grows → 1/e ≈ 36.8%.")
-        d = pd.DataFrame({"k": range(n), "P(win)": [S.secretary_p_win(n, j) for j in range(n)]})
-        bars = alt.Chart(d).mark_bar(color=C1, cornerRadiusTopLeft=3, cornerRadiusTopRight=3).encode(
-            x=alt.X("k:O", title="Number rejected first"),
-            y=alt.Y("P(win):Q", axis=alt.Axis(format="%")),
-            tooltip=["k", alt.Tooltip("P(win):Q", format=".1%")])
-        st.altair_chart(bars.properties(height=240))
-    with c2:
-        st.markdown("**Partner may say no (Smith): accepts with probability q**")
-        q = st.slider("q: chance a partner says yes", 0.05, 1.0, 1.0, 0.05)
-        xstar = S.smith_cutoff(q)
-        st.success(f"Solution: explore **{xstar:.1%}** of the window, then take the next record. "
-                   f"Win probability = cutoff = **{xstar:.1%}**.")
-        xs = np.linspace(0.001, 0.999, 300)
-        d = pd.DataFrame({"x": np.r_[xs, xs],
-                          "P": [S.smith_win(x, q) for x in xs] + [S.secretary_curve(x) for x in xs],
-                          "curve": [f"q = {q:.2f}"] * len(xs) + ["classic (q = 1)"] * len(xs)})
-        ch = alt.Chart(d).mark_line(strokeWidth=2).encode(
-            x=alt.X("x:Q", title="Explore fraction"),
-            y=alt.Y("P:Q", title="P(pick the best)", axis=alt.Axis(format="%")),
-            color=alt.Color("curve:N", scale=alt.Scale(domain=[f"q = {q:.2f}", "classic (q = 1)"], range=[C2, C1]),
-                            legend=alt.Legend(orient="bottom", title=None)),
-            tooltip=[alt.Tooltip("x:Q", format=".2f"), alt.Tooltip("P:Q", format=".1%"), "curve"])
-        pt = alt.Chart(pd.DataFrame({"x": [xstar], "P": [xstar]})).mark_point(
-            size=120, filled=True, color=C2, stroke="white", strokeWidth=2).encode(x="x:Q", y="P:Q")
-        st.altair_chart((ch + pt).properties(height=260))
-        st.caption("The more likely you are to be rejected, the earlier you should start committing.")
-
-# =========================================================================
-# 5. SIMULATION
-# =========================================================================
-with tabs[4]:
-    st.subheader("Simulation: 5 strategies in one dating market")
+    st.subheader("Simulation: 4 strategies in one dating market")
     st.markdown("Each simulated student meets partners over the window. Every period of a "
                 r"relationship is the core model's stage game; B stays iff B's net gain from staying ($\Delta_B$) is at least 0. Every strategy "
                 "faces the same partners.")
@@ -304,12 +252,11 @@ with tabs[4]:
             "| Term | Meaning |\n|---|---|\n"
             "| 1 Always stay | Never break up |\n"
             "| 2 Always leave | Always break up (stays single) |\n"
-            "| 3 Secretary | Reject everyone for the first 37% of the window, then commit to the next partner better than all before |\n"
-            "| 3b Secretary (q-adjusted) | Same, but explores less when partners are likely to say no |\n"
-            "| 4 Threshold | Stay if your net gain from staying ($\\Delta$) is at least 0 |\n"
-            "| 5 Future self | Stay if the weighted gain $(1-\\lambda)\\Delta_N + \\lambda\\Delta_L \\ge 0$ |\n"
-            "| Average payoff | Average value per period: $v - c + p$ while together, $o$ while single |\n"
-            "| P(top-10% partner) | Chance of ending with a partner in the top 10% of the pool (ranked by $v + p$) |\n"
+            "| 3 Threshold | Stay if your net gain from staying ($\\Delta$) is at least 0 (the core model's rule) |\n"
+            "| 4 Future self | Stay if the weighted gain $(1-\\lambda)\\Delta_N + \\lambda\\Delta_L \\ge 0$ |\n"
+            "| Goal 1: average payoff | Average value per period: $v - c + p$ while together, $o$ while single |\n"
+            "| Goal 2: P(top-10% partner) | Chance of ending with a partner in the top 10% of the pool (ranked by $v + p$) |\n"
+            "| Goal 3: P(partner at end) | Chance of being with anyone at the end of the window |\n"
             "| Relationship length | Average number of periods a relationship lasts |")
     base = {R.name: R for R in L.REGIMES}
     c1, c2 = st.columns([1, 2])
@@ -328,11 +275,9 @@ with tabs[4]:
             exit_h = st.slider("Chance a partner disappears per period", 0.0, 0.8, R0.exit_hazard, 0.05)
             drift = st.slider("How much v changes per period (sd)", 0.0, 3.0, R0.v_drift_sd, 0.25)
         with st.expander("Strategy settings", expanded=False):
-            p_serious = st.slider("Strategy 5: share of serious relationships", 0.0, 1.0, 0.5, 0.05)
-            lam_f = st.slider("Strategy 5: λ for a fling", 0.0, 1.0, 0.2, 0.05)
-            lam_s = st.slider("Strategy 5: λ for a serious relationship", 0.0, 1.0, 0.8, 0.05)
-            cutoff = st.slider("Strategy 3: explore fraction", 0.0, 0.9, round(1 / math.e, 3), 0.01)
-            add_3b = st.checkbox("Also run variant 3b (rejection-adjusted cutoff)", value=True)
+            p_serious = st.slider("Strategy 4: share of serious relationships", 0.0, 1.0, 0.5, 0.05)
+            lam_f = st.slider("Strategy 4: λ for a fling", 0.0, 1.0, 0.2, 0.05)
+            lam_s = st.slider("Strategy 4: λ for a serious relationship", 0.0, 1.0, 0.8, 0.05)
         n_st = st.select_slider("Students simulated", [500, 1000, 2000, 5000], value=1000)
 
     R = replace(R0, T=T, meet_rate=meet, o_mean=o_mean, v_mean=v_mean, c_mean=c_mean,
@@ -341,40 +286,35 @@ with tabs[4]:
                 else (pi_mean * 5, (1 - pi_mean) * 5))
 
     @st.cache_data(show_spinner="Simulating…")
-    def simulate(R, n_st, p_serious, lam_f, lam_s, cutoff, add_3b):
+    def simulate(R, n_st, p_serious, lam_f, lam_s):
         old = (L.P_SERIOUS, dict(L.FutureSelfWeighted.LAMBDA))
         L.P_SERIOUS = p_serious
         L.FutureSelfWeighted.LAMBDA = {"fling": lam_f, "serious": lam_s}
         try:
-            strats = [L.AlwaysStay, L.AlwaysLeave, lambda: L.SecretaryRule(cutoff),
-                      L.Threshold, L.FutureSelfWeighted]
-            if add_3b:
-                strats.append(L.SecretaryAdjusted)
+            strats = [L.AlwaysStay, L.AlwaysLeave, L.Threshold, L.FutureSelfWeighted]
             return L.run(n_students=n_st, strategies=strats, regimes=[R])
         finally:
             L.P_SERIOUS, L.FutureSelfWeighted.LAMBDA = old[0], old[1]
 
-    df = simulate(R, n_st, p_serious, lam_f, lam_s, cutoff, add_3b)
+    df = simulate(R, n_st, p_serious, lam_f, lam_s)
     pretty = {"1_always_stay": "1 Always stay", "2_always_leave": "2 Always leave",
-              "3_secretary": "3 Secretary", "4_threshold": "4 Threshold",
-              "5_future_self": "5 Future self", "3b_secretary_q_adjusted": "3b Secretary (q-adjusted)"}
+              "3_threshold": "3 Threshold", "4_future_self": "4 Future self"}
     df["Strategy"] = df.strategy.map(pretty)
 
     with c2:
         bp = df.loc[df.avg_payoff.idxmax()]
         bt = df.loc[df.p_top10_partner.idxmax()]
-        st.markdown("**Solution for this market**")
-        m = st.columns(2)
-        m[0].metric("Best average payoff", bp.Strategy)
-        m[0].caption(f"{bp.avg_payoff:.2f} per period")
-        m[1].metric("Best chance of a top-10% partner", bt.Strategy)
-        m[1].caption(f"{bt.p_top10_partner:.1%}")
-        if add_3b:
-            q = L.market_q(R)
-            st.caption(f"Market q (share of partners who would stay) = {q:.2f} → "
-                       f"3b explores {L.smith_cutoff(q):.0%} of the window.")
+        be = df.loc[df.p_with_partner_at_end.idxmax()]
+        st.markdown("**Best strategy for each goal in this market**")
+        m = st.columns(3)
+        m[0].metric("Goal 1: enjoy the whole window", bp.Strategy)
+        m[0].caption(f"Average payoff {bp.avg_payoff:.2f} per period")
+        m[1].metric("Goal 2: one of the best partners", bt.Strategy)
+        m[1].caption(f"Top-10% partner {bt.p_top10_partner:.1%} of the time")
+        m[2].metric("Goal 3: someone at all", be.Strategy)
+        m[2].caption(f"With a partner at the end {be.p_with_partner_at_end:.1%} of the time")
 
-        colors = alt.Scale(domain=list(pretty.values()), range=[C1, "#9c9c9c", C2, C3, C4, C5])
+        colors = alt.Scale(domain=list(pretty.values()), range=[C1, "#9c9c9c", C3, C4])
 
         def bar(col, title, fmt):
             d = df[["Strategy", col]].copy()
@@ -388,8 +328,9 @@ with tabs[4]:
                 text=alt.Text(f"{col}:Q", format=fmt))
             return (b + t).properties(height=40 * len(d), title=title)
 
-        st.altair_chart(bar("avg_payoff", "Average payoff per period", ".2f"))
-        st.altair_chart(bar("p_top10_partner", "P(end with a top-10% partner)", ".1%"))
+        st.altair_chart(bar("avg_payoff", "Goal 1: average payoff per period", ".2f"))
+        st.altair_chart(bar("p_top10_partner", "Goal 2: P(end with a top-10% partner)", ".1%"))
+        st.altair_chart(bar("p_with_partner_at_end", "Goal 3: P(with a partner at the end)", ".1%"))
         st.altair_chart(bar("avg_rel_length", "Average relationship length (periods)", ".1f"))
 
     st.markdown("**Full table**")
