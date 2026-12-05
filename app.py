@@ -230,28 +230,42 @@ with tabs[1]:
     def fmt(x):
         return f"{x:g}"
 
-    def tree(root, root_moves, child, child_moves, best_root, best_child):
-        """root_moves: [(label, leaf payoffs or None for the child node)]; child_moves: [(label, payoffs)]."""
+    def tree(root, root_moves, child, child_moves, best_root, best_child, child_side):
+        """Fixed-layout game tree (neato), drawn like the paper's figures.
+        root_moves: [(label, payoffs or None for the child node)]; child_moves: [(label, payoffs)].
+        child_side: -1 if the child node sits left of the root, +1 if right."""
         hi = 'color="#1f5fb0", fontcolor="#1f5fb0", penwidth=2.6'
         lo = 'color="#888888", fontcolor="#888888"'
-        lines = ['digraph { rankdir=TB; bgcolor="transparent"; nodesep=0.6; ranksep=0.45; splines=line; ordering=out; forcelabels=true;',
-                 'node [fontname="Helvetica", fontsize=12, color="#888888", fontcolor="#888888"];',
-                 'edge [fontname="Helvetica", fontsize=11, arrowsize=0.7];',
-                 f'R [label="{root}", shape=circle, width=0.45, fixedsize=true];',
-                 f'C [label="{child}", shape=circle, width=0.45, fixedsize=true];']
+        out = ['digraph { layout=neato; splines=false; bgcolor="transparent"; pad=0.2;',
+               'node [fontname="Helvetica", fontsize=12, color="#888888", fontcolor="#888888"];',
+               'edge [arrowsize=0.7];']
+        cx, cy = 1.5 * child_side, -1.1
+        out.append(f'R [label="{root}", shape=circle, width=0.42, fixedsize=true, pos="0,0!"];')
+        out.append(f'C [label="{child}", shape=circle, width=0.42, fixedsize=true, pos="{cx},{cy}!"];')
         n = 0
+
+        def edge(src, sx, sy, dst, dx, dy, lab, best):
+            nonlocal n
+            n += 1
+            style = hi if lab == best else lo
+            mx, my = (sx + dx) / 2, (sy + dy) / 2
+            off = 0.45 if dx > sx else -0.45
+            out.append(f'{src} -> {dst} [{style}];')
+            out.append(f'T{n} [label="{lab}", shape=plaintext, fontsize=11, '
+                       f'fontcolor="{"#1f5fb0" if lab == best else "#888888"}", pos="{mx + off},{my + 0.08}!"];')
+
         for lab, pay in root_moves:
             if pay is None:
-                lines.append(f'R -> C [xlabel="{lab}", {hi if lab == best_root else lo}];')
+                edge("R", 0, 0, "C", cx, cy, lab, best_root)
             else:
-                n += 1
-                lines.append(f'L{n} [label="({fmt(pay[0])}, {fmt(pay[1])})", shape=plaintext];')
-                lines.append(f'R -> L{n} [xlabel="{lab}", {hi if lab == best_root else lo}];')
-        for lab, pay in child_moves:
-            n += 1
-            lines.append(f'L{n} [label="({fmt(pay[0])}, {fmt(pay[1])})", shape=plaintext];')
-            lines.append(f'C -> L{n} [xlabel="{lab}", {hi if lab == best_child else lo}];')
-        return "\n".join(lines) + "}"
+                lx = -1.5 * child_side
+                out.append(f'P{lab[:2]} [label="({fmt(pay[0])}, {fmt(pay[1])})", shape=plaintext, pos="{lx},-2.3!"];')
+                edge("R", 0, 0, f"P{lab[:2]}", lx, -2.3, lab, best_root)
+        for i, (lab, pay) in enumerate(child_moves):
+            lx = cx + (-0.9 if i == 0 else 0.9)
+            out.append(f'Q{i} [label="({fmt(pay[0])}, {fmt(pay[1])})", shape=plaintext, pos="{lx},-2.3!"];')
+            edge("C", cx, cy, f"Q{i}", lx, -2.3, lab, best_child)
+        return "\n".join(out) + "}"
 
     moved = (A3["v"] - A3["c"] + A3["g"] - r, B3["v"] - B3["c"] + B3["g"])
     stay_no_move = (A3["v"] - A3["c"], B3["v"] - B3["c"])
@@ -263,13 +277,13 @@ with tabs[1]:
         st.graphviz_chart(tree("B", [("Break up", single), ("Stay", None)], "A",
                                [("Don't move", stay_no_move), ("Move", moved)],
                                "Stay" if pg["b_stays"] else "Break up",
-                               "Move" if pg["a_moves"] else "Don't move"))
+                               "Move" if pg["a_moves"] else "Don't move", 1))
     with t2:
         st.caption("With commitment: A commits (or not) before B decides")
         st.graphviz_chart(tree("A", [("Commit", None), ("Don't commit", pg["no_commit"])], "B",
                                [("Stay", moved), ("Break up", single)],
                                "Commit" if pg["commit_helps"] else "Don't commit",
-                               "Stay" if pg["b_stays_c"] else "Break up"))
+                               "Stay" if pg["b_stays_c"] else "Break up", -1))
 
     # ---- A's payoff as the moving cost r changes
     st.markdown("**When does committing help? A's payoff as the moving cost r changes**")
