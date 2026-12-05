@@ -91,7 +91,7 @@ def promise_game(A: dict, B: dict, r: float) -> dict:
 
     # --- with commitment (A moves first)
     b_stays_c = moved[1] >= oB
-    with_commit = moved if b_stays_c else (oA - r, oB)
+    with_commit = moved if b_stays_c else single     # committing is free (paper §2.5)
     commit_helps = with_commit[0] > no_commit[0]
 
     # --- Lloyd: promise inconsistent iff 0 < r - g_A < v_A - c_A - o_A
@@ -207,10 +207,10 @@ def promise_equilibria(A: dict, B: dict, r: float) -> dict:
     committed = pay[("Stay", "Move")]
     no_commit = next(r_["payoffs"] for r_ in rows if r_["spne"]) if any(r_["spne"] for r_ in rows) else (oA, oB)
     b_stays_if_commit = committed[1] >= oB
-    commit_payoff_A = committed[0] if b_stays_if_commit else oA - r
+    commit_payoff_A = committed[0] if b_stays_if_commit else oA
     commit_spne = "Commit" if commit_payoff_A > no_commit[0] else "Don't commit"
     # Non-credible NE: B threatens to leave after a commitment, so A doesn't commit.
-    threat_ne = (b_stays_if_commit and commit_spne == "Commit" and oA - r <= no_commit[0])
+    threat_ne = (b_stays_if_commit and commit_spne == "Commit" and oA <= no_commit[0])
     return {"rows": rows, "commit_spne": commit_spne, "b_stays_if_commit": b_stays_if_commit,
             "commit_payoffs": (commit_payoff_A, committed[1] if b_stays_if_commit else oB),
             "no_commit": no_commit, "threat_ne": threat_ne}

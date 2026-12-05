@@ -194,17 +194,17 @@ with tabs[1]:
     c1, c2, c3 = st.columns([1, 1, 1.5])
     with c1:
         st.markdown("**A (could move)**")
-        A3 = dict(v=st.number_input(r"$v_A$: value now", value=8.0, step=0.5),
-                  c=st.number_input(r"$c_A$: distance cost", value=3.0, step=0.5),
-                  o=st.number_input(r"$o_A$: single life", value=2.0, step=0.5),
-                  g=st.number_input(r"$g_A$: gain after graduation", value=5.0, step=0.5))
-        r = st.number_input(r"$r$: A's cost of moving", value=6.0, step=0.5)
+        A3 = dict(v=st.slider(r"$v_A$: value now", 0.0, 15.0, 8.0, 0.5, key="s3vA"),
+                  c=st.slider(r"$c_A$: distance cost", 0.0, 15.0, 3.0, 0.5, key="s3cA"),
+                  o=st.slider(r"$o_A$: single life", 0.0, 15.0, 2.0, 0.5, key="s3oA"),
+                  g=st.slider(r"$g_A$: gain after graduation", 0.0, 15.0, 5.0, 0.5, key="s3gA"))
+        r = st.slider(r"$r$: A's cost of moving", 0.0, 15.0, 6.0, 0.5, key="s3r")
     with c2:
         st.markdown("**B (won't move)**")
-        B3 = dict(v=st.number_input(r"$v_B$: value now", value=5.0, step=0.5),
-                  c=st.number_input(r"$c_B$: distance cost", value=4.0, step=0.5),
-                  o=st.number_input(r"$o_B$: single life", value=3.0, step=0.5),
-                  g=st.number_input(r"$g_B$: gain after graduation", value=7.0, step=0.5))
+        B3 = dict(v=st.slider(r"$v_B$: value now", 0.0, 15.0, 5.0, 0.5, key="s3vB"),
+                  c=st.slider(r"$c_B$: distance cost", 0.0, 15.0, 4.0, 0.5, key="s3cB"),
+                  o=st.slider(r"$o_B$: single life", 0.0, 15.0, 3.0, 0.5, key="s3oB"),
+                  g=st.slider(r"$g_B$: gain after graduation", 0.0, 15.0, 7.0, 0.5, key="s3gB"))
     pg = S.promise_game(A3, B3, r)
     with c3:
         st.markdown("**Without commitment (backward induction)**")
@@ -225,6 +225,101 @@ with tabs[1]:
         if pg["inconsistent"]:
             st.caption(f"A would pay up to {pg['commitment_value']:g} for a commitment device "
                        "that lets the current self ($A_1$) bind the future self ($A_2$).")
+
+    # ---- Game trees (paper Figures 3 and 4), redrawn from the sliders
+    def fmt(x):
+        return f"{x:g}"
+
+    def tree(root, root_moves, child, child_moves, best_root, best_child):
+        """root_moves: [(label, leaf payoffs or None for the child node)]; child_moves: [(label, payoffs)]."""
+        hi = 'color="#1f5fb0", fontcolor="#1f5fb0", penwidth=2.6'
+        lo = 'color="#888888", fontcolor="#888888"'
+        lines = ['digraph { rankdir=TB; bgcolor="transparent"; nodesep=0.5; ranksep=0.45;',
+                 'node [fontname="Helvetica", fontsize=12, color="#888888", fontcolor="#888888"];',
+                 'edge [fontname="Helvetica", fontsize=11, arrowsize=0.7];',
+                 f'R [label="{root}", shape=circle, width=0.45, fixedsize=true];',
+                 f'C [label="{child}", shape=circle, width=0.45, fixedsize=true];']
+        n = 0
+        for lab, pay in root_moves:
+            if pay is None:
+                lines.append(f'R -> C [label=" {lab}", {hi if lab == best_root else lo}];')
+            else:
+                n += 1
+                lines.append(f'L{n} [label="({fmt(pay[0])}, {fmt(pay[1])})", shape=plaintext];')
+                lines.append(f'R -> L{n} [label=" {lab}", {hi if lab == best_root else lo}];')
+        for lab, pay in child_moves:
+            n += 1
+            lines.append(f'L{n} [label="({fmt(pay[0])}, {fmt(pay[1])})", shape=plaintext];')
+            lines.append(f'C -> L{n} [label=" {lab}", {hi if lab == best_child else lo}];')
+        return "\n".join(lines) + "}"
+
+    moved = (A3["v"] - A3["c"] + A3["g"] - r, B3["v"] - B3["c"] + B3["g"])
+    stay_no_move = (A3["v"] - A3["c"], B3["v"] - B3["c"])
+    single = (A3["o"], B3["o"])
+    st.markdown("**Game trees** (payoffs listed as (A, B); thick blue arrows show the SPNE)")
+    t1, t2 = st.columns(2)
+    with t1:
+        st.caption("Without commitment: B decides now, A decides at graduation")
+        st.graphviz_chart(tree("B", [("Break up", single), ("Stay", None)], "A",
+                               [("Don't move", stay_no_move), ("Move", moved)],
+                               "Stay" if pg["b_stays"] else "Break up",
+                               "Move" if pg["a_moves"] else "Don't move"))
+    with t2:
+        st.caption("With commitment: A commits (or not) before B decides")
+        st.graphviz_chart(tree("A", [("Commit", None), ("Don't commit", pg["no_commit"])], "B",
+                               [("Stay", moved), ("Break up", single)],
+                               "Commit" if pg["commit_helps"] else "Don't commit",
+                               "Stay" if pg["b_stays_c"] else "Break up"))
+
+    # ---- A's payoff as the moving cost r changes
+    st.markdown("**When does committing help? A's payoff as the moving cost r changes**")
+    rs = np.round(np.arange(0, 15.01, 0.1), 2)
+    rows3 = []
+    for rr in rs:
+        g_ = S.promise_game(A3, B3, float(rr))
+        rows3.append({"r": rr, "No commitment": g_["no_commit"][0],
+                      "Commits first": g_["with_commit"][0], "helps": g_["commit_helps"]})
+    d3 = pd.DataFrame(rows3)
+    long3 = d3.melt(id_vars=["r"], value_vars=["No commitment", "Commits first"],
+                    var_name="Case", value_name="A's payoff")
+    long3 = long3.rename(columns={"A's payoff": "payoff"})
+    helped = d3[d3["helps"]]
+    base3 = alt.Chart(long3).mark_line(strokeWidth=2.5).encode(
+        x=alt.X("r:Q", title="A's cost of moving, r"),
+        y=alt.Y("payoff:Q", title="A's payoff"),
+        color=alt.Color("Case:N", scale=alt.Scale(domain=["No commitment", "Commits first"],
+                                                  range=[C2, C1]),
+                        legend=alt.Legend(orient="top", title=None)),
+        strokeDash=alt.StrokeDash("Case:N", scale=alt.Scale(domain=["No commitment", "Commits first"],
+                                                            range=[[6, 3], [1, 0]]), legend=None),
+        tooltip=[alt.Tooltip("r:Q", format=".1f"), "Case:N", alt.Tooltip("payoff:Q", format=".2f")])
+    layers3 = base3
+    if len(helped):
+        lo_r, hi_r = round(float(helped["r"].min()) - 0.1, 1), round(float(helped["r"].max()) + 0.1, 1)
+        band = alt.Chart(pd.DataFrame({"a": [lo_r], "b": [hi_r]})).mark_rect(
+            color=C3, opacity=0.15).encode(x="a:Q", x2="b:Q")
+        band_lab = alt.Chart(pd.DataFrame({"r": [(lo_r + hi_r) / 2], "lab": [
+            f"committing helps: {lo_r:g} < r < {hi_r:g}"]})).mark_text(
+            dy=-6, color="#9c9c9c", fontSize=11, baseline="bottom").encode(
+            x="r:Q", y=alt.value(14), text="lab")
+        layers3 = band + band_lab + base3
+    dots = pd.DataFrame({"r": [r, r], "payoff": [pg["no_commit"][0], pg["with_commit"][0]],
+                         "Case": ["No commitment", "Commits first"]})
+    layers3 = layers3 + alt.Chart(dots).mark_point(filled=True, size=110, stroke="white", strokeWidth=2).encode(
+        x="r:Q", y="payoff:Q",
+        color=alt.Color("Case:N", scale=alt.Scale(domain=["No commitment", "Commits first"], range=[C2, C1]),
+                        legend=None))
+    st.altair_chart(layers3.properties(height=300))
+    if len(helped):
+        st.caption(
+            "Shaded: the moving costs where committing first raises A's payoff. Below the band, A would "
+            "move anyway, so the promise is already believable. Inside it, A's future self would not move "
+            r"($r > g_A$), but A's current self values the whole plan, so committing pays off: this is the "
+            r"time-inconsistency window $0 < r - g_A < v_A - c_A - o_A$. Above it, moving costs too much even "
+            "for the current self. The dots mark the current value of r.")
+    else:
+        st.caption("For these values committing never raises A's payoff: either A would move anyway, "
+                   "or B would leave even if A committed. The dots mark the current value of r.")
 
     st.markdown("**Nash equilibria**")
     pe = S.promise_equilibria(A3, B3, r)
