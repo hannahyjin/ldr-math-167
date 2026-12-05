@@ -178,8 +178,8 @@ with tabs[0]:
 with tabs[1]:
     st.subheader("Scenario 3: one partner would have to move")
     st.markdown("Their careers point to different cities. B won't move; A could move to B's city after "
-                "graduation at cost **r**. The chance of the same city is now A's choice: π = 1 if A moves "
-                "(only worth it if r ≤ g_A) and π = 0 if not. Without commitment B decides first, then A "
+                r"graduation at cost $r$. The chance of the same city is now A's choice: $\pi = 1$ if A moves "
+                r"(only worth it if $r \le g_A$) and $\pi = 0$ if not. Without commitment B decides first, then A "
                 "decides at graduation. With commitment A moves first (accepts a job, signs a lease); "
                 "we assume committing costs nothing.")
     with st.expander("What the variables mean", expanded=True):
