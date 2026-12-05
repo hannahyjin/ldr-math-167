@@ -52,18 +52,18 @@ tabs = st.tabs(["1 · Core model (Scenarios 1–2)", "2 · Core model (Scenario 
 with tabs[0]:
     st.subheader("The stage game: A moves first, B responds")
     st.markdown(r"Each partner stays only if their payoff from staying ($\Delta = v - c + p - o$) is at least 0, where "
-                r"$p$ = (chance of ending up in the same city) × $g$. Solved by backward induction (the "
+                r"$p = \pi g$ and $\pi$ is the chance of ending up in the same city. Solved by backward induction (the "
                 r"subgame-perfect Nash equilibrium), with all Nash equilibria listed below.")
 
     with st.expander("What the variables mean", expanded=True):
         st.markdown(
             "| Symbol | Meaning |\n|---|---|\n"
-            "| $v$ | Value of the relationship during college (support, companionship) |\n"
-            "| $c$ | Cost of the distance (flights, missing campus life) |\n"
-            "| $o$ | Outside option: how good being single or dating someone nearby would be |\n"
-            "| Chance of same city | Chance of ending up in the same city after graduation |\n"
-            "| $g$ | How much better being together after graduation is than being single |\n"
-            "| $p$ | Future bonus = chance of same city × $g$ |\n"
+            "| $v$ | Value of the relationship now (support, companionship, someone to talk to every night) |\n"
+            "| $c$ | Cost of the distance (flights, FaceTime instead of dinner, missing campus life) |\n"
+            "| $o$ | Outside option: being single, or dating someone nearby |\n"
+            "| $g$ | Gain from being together: how much better life together after graduation is than single |\n"
+            "| $\\pi$ | Chance of the same city (job offers, grad school, where each partner's career leads) |\n"
+            "| $p = \\pi g$ | Future bonus: what the relationship's future is worth today |\n"
             "| $\\Delta = v - c + p - o$ | Payoff from staying: positive means stay, negative means break up |")
     preset = st.radio("Start from", ["Scenario 1: converging careers (90%)",
                                      "Scenario 2: diverging careers (5%)", "Custom"],
@@ -77,9 +77,9 @@ with tabs[0]:
             v = st.slider("v: value of the relationship now", 0.0, 15.0, 6.0, 0.5, key=f"v{key}")
             c = st.slider("c: distance cost", 0.0, 15.0, 8.0, 0.5, key=f"c{key}")
             o = st.slider("o: outside option (single life)", 0.0, 15.0, 3.0, 0.5, key=f"o{key}")
-            pi = st.slider("Chance of ending up in the same city", 0.0, 1.0,
+            pi = st.slider("π: chance of ending up in the same city", 0.0, 1.0,
                            pi0, 0.01, key=f"pi{key}{preset}")
-            g = st.slider("Gain from being together after graduation", 0.0, 20.0, 9.0, 0.5, key=f"g{key}")
+            g = st.slider("g: gain from being together", 0.0, 20.0, 9.0, 0.5, key=f"g{key}")
         return dict(v=v, c=c, o=o, pi=pi, g=g)
 
     colA, colB, colR = st.columns([1, 1, 1.4])
@@ -111,7 +111,7 @@ with tabs[0]:
                 st.caption("A leaves even with a 100% chance of the same city.")
             else:
                 st.caption(f"A stays whenever the chance of the same city is at least "
-                           f"**{cut:.0%}** (5/9 ≈ 56% for the example couple).")
+                           f"**{cut:.0%}** (π* = 5/9 ≈ 56% for the example couple).")
         holds = A["c"] > A["v"] - A["o"] + res["pA"]
         st.caption(f"Break-up condition (Scenario 2 form): c > v − o + p, i.e. "
                    f"{A['c']:g} > {A['v'] - A['o'] + res['pA']:.2f}: "
@@ -120,7 +120,7 @@ with tabs[0]:
     # ---- Chart: A's payoff from staying as the chance of the same city changes
     st.markdown("**How A's decision depends on the chance of ending up in the same city**")
     X, Y = "pi", "gain"   # simple field names (an apostrophe in a field name breaks the chart)
-    XT, YT = "Chance of ending up in the same city", "A's payoff from staying (Δ)"
+    XT, YT = "Chance of ending up in the same city, π", "A's payoff from staying (Δ)"
     xs = np.linspace(0, 1, 101)
     df = pd.DataFrame({X: xs, Y: [L.delta(A["v"], A["c"], x * A["g"], A["o"]) for x in xs]})
     line = alt.Chart(df).mark_line(color=C1, strokeWidth=2).encode(
@@ -168,8 +168,8 @@ with tabs[0]:
     n_sp = sum(e["spne"] for e in eqs)
     st.caption(f"{n_ne} Nash equilibria, {n_sp} subgame perfect. (Break up, Break up) is always a Nash "
                "equilibrium, since either partner can end it alone; (Stay, Stay) is one only when both "
-               "payoffs from staying are positive. The result does not need complete information: staying "
-               "is weakly dominant for A whenever A's payoff from staying is at least 0.")
+               "payoffs from staying are positive. The result does not need complete information: each "
+               "partner only has to look at their own payoff from staying.")
 
 
 # =========================================================================
@@ -177,17 +177,20 @@ with tabs[0]:
 # =========================================================================
 with tabs[1]:
     st.subheader("Scenario 3: one partner would have to move")
-    st.markdown("Only A can move to B's city after graduation, at career cost **r**. "
-                "Without commitment B decides first, then A decides at graduation. "
-                "With commitment A moves first (accepts a job, signs a lease).")
+    st.markdown("Their careers point to different cities. B won't move; A could move to B's city after "
+                "graduation at cost **r**. The chance of the same city is now A's choice: π = 1 if A moves "
+                "(only worth it if r ≤ g_A) and π = 0 if not. Without commitment B decides first, then A "
+                "decides at graduation. With commitment A moves first (accepts a job, signs a lease); "
+                "we assume committing costs nothing.")
     with st.expander("What the variables mean", expanded=True):
         st.markdown(
             "| Symbol | Meaning |\n|---|---|\n"
             "| $v$, $c$, $o$ | Value now, distance cost and single life, as in the core model (one value per partner) |\n"
             "| $g$ | Gain from being together after graduation |\n"
-            "| $r$ | A's career cost of moving to B's city |\n"
+            "| $r$ | A's cost of moving: the career and personal cost of relocating (a worse job offer, leaving friends behind) |\n"
+            "| $\\pi$ | Chance of the same city: 1 if A moves, 0 if not |\n"
             "| $g_A - r$ | What moving is worth to A at graduation: A moves only if this is at least 0 |\n"
-            "| Commitment | Moving first (job, lease) so B can believe the promise |")
+            "| Commitment | A step B can see before deciding (job, lease) that makes moving A's best choice; assumed free |")
     c1, c2, c3 = st.columns([1, 1, 1.5])
     with c1:
         st.markdown("**A (could move)**")
@@ -250,12 +253,13 @@ with tabs[2]:
     st.markdown(r"Following the Path-in-Life game (Lecture 16), each person is split into two players: the "
                 r"current self (player 1) and the future self (player 2); for partner A these are $A_1$ and $A_2$. "
                 r"Split $o = o_1 + o_2$. The current self's payoff from staying is $\Delta_1 = v - c - o_1$ and the "
-                r"future self's is $\Delta_2 = p - o_2$. Stay if the weighted gain "
-                r"$W = (1 - \lambda)\Delta_1 + \lambda\Delta_2 \ge 0$.")
+                r"future self's is $\Delta_2 = p - o_2$. $\lambda$ is the weight on the future self: near 0, the person "
+                r"cares only about how college feels right now; near 1, mostly about where the relationship is "
+                r"headed. Stay if the weighted gain $W = (1 - \lambda)\Delta_1 + \lambda\Delta_2 \ge 0$.")
     with st.expander("What the variables mean", expanded=True):
         st.markdown(
             "| Symbol | Meaning |\n|---|---|\n"
-            "| $A_1$, $A_2$ | A's current self (player 1, the college self: feels $v$ and $c$) and future self (player 2, collects the future bonus $p$) |\n"
+            "| $A_1$, $A_2$ | A's current self (player 1, actively in college: feels $v$ and $c$) and future self (player 2, living post-graduation: collects the future bonus $p$) |\n"
             "| $o_1$ | Part of the outside option felt by the current self (single life on campus) |\n"
             "| $o_2$ | Part felt by the future self (search time lost by staying); $o = o_1 + o_2$ |\n"
             "| $\\Delta_1 = v - c - o_1$ | Current self's payoff from staying |\n"
@@ -324,7 +328,7 @@ with tabs[3]:
             v_mean = st.slider("v (mean)", 0.0, 15.0, R0.v_mean, 0.5)
             c_mean = st.slider("c (mean)", 0.0, 15.0, R0.c_mean, 0.5)
             g_mean = st.slider("Gain after graduation (mean)", 0.0, 20.0, R0.g_mean, 0.5)
-            pi_mean = st.slider("Average chance of the same city", 0.05, 0.95,
+            pi_mean = st.slider("Average chance of the same city (mean of π)", 0.05, 0.95,
                                 round(R0.pi_beta[0] / sum(R0.pi_beta), 2), 0.01)
             exit_h = st.slider("Chance a partner disappears per period", 0.0, 0.8, R0.exit_hazard, 0.05)
             drift = st.slider("How much v changes per period (sd)", 0.0, 3.0, R0.v_drift_sd, 0.25)
