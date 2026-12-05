@@ -16,8 +16,15 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import importlib
+
 import ldr_sim as L
 import solutions as S
+
+# Streamlit Cloud reruns app.py after a git push but keeps imported modules in
+# memory, so reload ours each run to stay in sync with the code on GitHub.
+L = importlib.reload(L)
+S = importlib.reload(S)
 
 st.set_page_config(page_title="LDR game theory explorer", layout="wide")
 
