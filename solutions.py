@@ -35,9 +35,9 @@ def stage_game(A: dict, B: dict) -> dict:
 
     steps = [
         f"B moves last. If A stayed, B compares staying ({stay_B:.2f}) with single "
-        f"life ({B['o']:.2f}): B's net gain from staying ($\\Delta_B$) = {dB:+.2f}, so B {'stays' if b_stays else 'leaves'}.",
+        f"life ({B['o']:.2f}): B's payoff from staying ($\\Delta_B$) = {dB:+.2f}, so B {'stays' if b_stays else 'leaves'}.",
         (f"A sees that coming. B would stay, so A compares staying ({stay_A:.2f}) with "
-         f"single life ({A['o']:.2f}): A's net gain from staying ($\\Delta_A$) = {dA:+.2f}, so A {'stays' if a_stays else 'leaves'}."
+         f"single life ({A['o']:.2f}): A's payoff from staying ($\\Delta_A$) = {dA:+.2f}, so A {'stays' if a_stays else 'leaves'}."
          if b_stays else
          "A sees that coming. B would leave anyway, so A's choice doesn't matter: it's over."),
     ]
@@ -127,3 +127,90 @@ def two_selves(v, c, p, o, lam, o_now_share=0.5) -> dict:
         quadrant = "Conflict: leave too early (Self-now wants to leave, Self-later to stay)"
     return {"o_n": o_n, "o_l": o_l, "d_n": d_n, "d_l": d_l, "gain": gain,
             "stay": gain >= 0, "lam_star": lam_star, "quadrant": quadrant}
+
+
+# ---------------------------------------------------------------- Equilibria (paper Section 2.3)
+
+def _gain(a: dict) -> float:
+    return a["v"] - a["c"] + a["pi"] * a["g"]
+
+
+def stage_game_equilibria(A: dict, B: dict) -> list:
+    """All four pure-strategy profiles of the stage game, with NE / SPNE status.
+
+    A chooses Stay or Break up. B's strategy is a plan: what B does if A stays.
+    NE: no player gains strictly by changing only their own strategy.
+    SPNE: NE whose B-plan is B's best choice at B's node (even if unreached).
+    """
+    stay = (_gain(A), _gain(B))
+    single = (A["o"], B["o"])
+
+    def pay(a, b):
+        return stay if (a == "Stay" and b == "Stay") else single
+
+    b_best = "Stay" if stay[1] >= single[1] else "Break up"
+    out = []
+    for a in ("Stay", "Break up"):
+        for b in ("Stay", "Break up"):
+            other_a = "Break up" if a == "Stay" else "Stay"
+            other_b = "Break up" if b == "Stay" else "Stay"
+            a_dev = pay(other_a, b)[0] > pay(a, b)[0]
+            b_dev = pay(a, other_b)[1] > pay(a, b)[1]
+            ne = not (a_dev or b_dev)
+            b_credible = (b == b_best) or (stay[1] == single[1])
+            a_ok = pay(a, b)[0] >= pay(other_a, b)[0]
+            spne = ne and b_credible and a_ok
+            if a_dev:
+                why = f"A gains by switching to {other_a}"
+            elif b_dev:
+                why = f"B gains by switching to {other_b}"
+            elif not spne:
+                why = (f"B's plan to {'stay' if b == 'Stay' else 'leave'} if A stays is not B's best "
+                       f"choice, so it is a non-credible threat")
+            else:
+                why = "No one gains by switching, and every plan is a best choice"
+            out.append({"A": a, "B": b, "payoffs": pay(a, b), "ne": ne, "spne": spne, "why": why})
+    return out
+
+
+def promise_equilibria(A: dict, B: dict, r: float) -> dict:
+    """Scenario 3. Without commitment: B chooses Stay/Break up, A plans Move/Don't move.
+    Returns the pure-strategy NE (and which are SPNE), plus the commitment game's
+    SPNE and whether a non-credible break-up NE exists alongside it."""
+    vA, cA, oA, gA = A["v"], A["c"], A["o"], A["g"]
+    vB, cB, oB, gB = B["v"], B["c"], B["o"], B["g"]
+    pay = {("Stay", "Move"): (vA - cA + gA - r, vB - cB + gB),
+           ("Stay", "Don't move"): (vA - cA, vB - cB),
+           ("Break up", "Move"): (oA, oB),
+           ("Break up", "Don't move"): (oA, oB)}
+    a_best = "Move" if gA - r >= 0 else "Don't move"
+    rows = []
+    for b in ("Stay", "Break up"):
+        for a in ("Move", "Don't move"):
+            ob = "Break up" if b == "Stay" else "Stay"
+            oa = "Don't move" if a == "Move" else "Move"
+            b_dev = pay[(ob, a)][1] > pay[(b, a)][1]
+            a_dev = pay[(b, oa)][0] > pay[(b, a)][0]
+            ne = not (a_dev or b_dev)
+            spne = ne and a == a_best
+            if a_dev:
+                why = f"A gains by switching to {oa.lower()}"
+            elif b_dev:
+                why = f"B gains by switching to {ob.lower()}"
+            elif not spne:
+                why = "A's plan is not A's best choice at graduation"
+            else:
+                why = "No one gains by switching, and A's plan is credible"
+            rows.append({"B": b, "A": a, "payoffs": pay[(b, a)], "ne": ne, "spne": spne, "why": why})
+
+    # Commitment game: A commits (moves first) or not; B then responds.
+    committed = pay[("Stay", "Move")]
+    no_commit = next(r_["payoffs"] for r_ in rows if r_["spne"]) if any(r_["spne"] for r_ in rows) else (oA, oB)
+    b_stays_if_commit = committed[1] >= oB
+    commit_payoff_A = committed[0] if b_stays_if_commit else oA - r
+    commit_spne = "Commit" if commit_payoff_A > no_commit[0] else "Don't commit"
+    # Non-credible NE: B threatens to leave after a commitment, so A doesn't commit.
+    threat_ne = (b_stays_if_commit and commit_spne == "Commit" and oA - r <= no_commit[0])
+    return {"rows": rows, "commit_spne": commit_spne, "b_stays_if_commit": b_stays_if_commit,
+            "commit_payoffs": (commit_payoff_A, committed[1] if b_stays_if_commit else oB),
+            "no_commit": no_commit, "threat_ne": threat_ne}

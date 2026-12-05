@@ -51,8 +51,9 @@ tabs = st.tabs(["1 · Core model (Scenarios 1–2)", "2 · Core model (Scenario 
 # =========================================================================
 with tabs[0]:
     st.subheader("The stage game: A moves first, B responds")
-    st.markdown(r"Each partner stays only if their net gain from staying ($\Delta = v - c + p - o$) is at least 0, where "
-                r"$p$ = P(same city) × gain after graduation. Solved by backward induction.")
+    st.markdown(r"Each partner stays only if their payoff from staying ($\Delta = v - c + p - o$) is at least 0, where "
+                r"$p$ = (chance of ending up in the same city) × $g$. Solved by backward induction (the "
+                r"subgame-perfect Nash equilibrium), with all Nash equilibria listed below.")
 
     with st.expander("What the variables mean", expanded=True):
         st.markdown(
@@ -60,10 +61,10 @@ with tabs[0]:
             "| $v$ | Value of the relationship during college (support, companionship) |\n"
             "| $c$ | Cost of the distance (flights, missing campus life) |\n"
             "| $o$ | Outside option: how good being single or dating someone nearby would be |\n"
-            "| $\\pi$ | Chance of ending up in the same city after graduation |\n"
+            "| Chance of same city | Chance of ending up in the same city after graduation |\n"
             "| $g$ | How much better being together after graduation is than being single |\n"
-            "| $p = \\pi \\times g$ | Future bonus: the expected value of being together later |\n"
-            "| $\\Delta = v - c + p - o$ | Net gain from staying: positive means stay, negative means break up |")
+            "| $p$ | Future bonus = chance of same city × $g$ |\n"
+            "| $\\Delta = v - c + p - o$ | Payoff from staying: positive means stay, negative means break up |")
     preset = st.radio("Start from", ["Scenario 1: converging careers (90%)",
                                      "Scenario 2: diverging careers (5%)", "Custom"],
                       horizontal=True, key="core_preset")
@@ -93,14 +94,14 @@ with tabs[0]:
     with colR:
         st.markdown("**Solution**")
         m1, m2 = st.columns(2)
-        m1.metric(r"A's net gain from staying ($\Delta_A$)", f"{res['dA']:+.2f}", help=f"Future bonus for A: p = {res['pA']:.2f}")
-        m2.metric(r"B's net gain from staying ($\Delta_B$)", f"{res['dB']:+.2f}", help=f"Future bonus for B: p = {res['pB']:.2f}")
+        m1.metric(r"A's payoff from staying ($\Delta_A$)", f"{res['dA']:+.2f}", help=f"Future bonus for A: p = {res['pA']:.2f}")
+        m2.metric(r"B's payoff from staying ($\Delta_B$)", f"{res['dB']:+.2f}", help=f"Future bonus for B: p = {res['pB']:.2f}")
         for i, s_ in enumerate(res["steps"], 1):
             st.markdown(f"{i}. {s_}")
         verdict(res["together"],
-                f"Equilibrium path {res['path']}: they stay together. "
+                f"SPNE path {res['path']}: they stay together. "
                 f"Payoffs (A, B) = ({res['payoffs'][0]:.2f}, {res['payoffs'][1]:.2f}).",
-                f"Equilibrium path {res['path']}: it ends. "
+                f"SPNE path {res['path']}: it ends. "
                 f"Payoffs (A, B) = ({res['payoffs'][0]:.2f}, {res['payoffs'][1]:.2f}).")
         cut = S.same_city_cutoff(A["v"], A["c"], A["o"], A["g"])
         if cut is not None:
@@ -116,10 +117,10 @@ with tabs[0]:
                    f"{A['c']:g} > {A['v'] - A['o'] + res['pA']:.2f}: "
                    f"{'holds, so A breaks up' if holds else 'does not hold, so A would stay'}.")
 
-    # ---- Chart: A's net gain from staying as the chance of the same city changes
+    # ---- Chart: A's payoff from staying as the chance of the same city changes
     st.markdown("**How A's decision depends on the chance of ending up in the same city**")
     X, Y = "pi", "gain"   # simple field names (an apostrophe in a field name breaks the chart)
-    XT, YT = "Chance of ending up in the same city", "A's net gain from staying (Δ)"
+    XT, YT = "Chance of ending up in the same city", "A's payoff from staying (Δ)"
     xs = np.linspace(0, 1, 101)
     df = pd.DataFrame({X: xs, Y: [L.delta(A["v"], A["c"], x * A["g"], A["o"]) for x in xs]})
     line = alt.Chart(df).mark_line(color=C1, strokeWidth=2).encode(
@@ -143,11 +144,33 @@ with tabs[0]:
                 x=f"{X}:Q", y=f"{Y}:Q", text="lab")
     st.altair_chart(layers.properties(height=280))
     st.caption(
-        "The line shows A's net gain from staying (Δ = v − c + p − o) for every possible chance of "
+        "The line shows A's payoff from staying (Δ = v − c + p − o) for every possible chance of "
         "ending up in the same city, keeping A's other sliders fixed. Above the dashed line (Δ > 0), "
         "staying beats being single, so A stays; below it, A breaks up. The dot is the current "
         "slider setting. A higher chance of the same city raises the future bonus p, so the line "
         "slopes up; where it crosses 0 is the smallest chance A needs to stay.")
+
+    # ---- Nash equilibria vs. subgame-perfect equilibrium (paper Section 2.3)
+    st.markdown("**Nash equilibria vs. subgame-perfect equilibrium**")
+    st.markdown(
+        "A **Nash equilibrium (NE)** is a pair of strategies where neither partner can do better by changing "
+        "only their own. A **subgame-perfect Nash equilibrium (SPNE)** is an NE where every plan is also a "
+        "best choice at every decision point, so it rules out non-credible threats. A chooses Stay or Break up; "
+        "B's strategy is a plan for what to do if A stays. For the current values:")
+    eqs = S.stage_game_equilibria(A, B)
+    lines = []
+    for e in eqs:
+        tag = "**NE and SPNE**" if e["spne"] else ("**NE, not SPNE**" if e["ne"] else "not an equilibrium")
+        lines.append(f"- (A: {e['A']}, B plans: {e['B']}) gives ({e['payoffs'][0]:.2f}, "
+                     f"{e['payoffs'][1]:.2f}): {tag}. {e['why']}.")
+    st.markdown("\n".join(lines))
+    n_ne = sum(e["ne"] for e in eqs)
+    n_sp = sum(e["spne"] for e in eqs)
+    st.caption(f"{n_ne} Nash equilibria, {n_sp} subgame perfect. (Break up, Break up) is always a Nash "
+               "equilibrium, since either partner can end it alone; (Stay, Stay) is one only when both "
+               "payoffs from staying are positive. The result does not need complete information: staying "
+               "is weakly dominant for A whenever A's payoff from staying is at least 0.")
+
 
 # =========================================================================
 # 2. SCENARIO 3
@@ -200,13 +223,32 @@ with tabs[1]:
             st.caption(f"A would pay up to {pg['commitment_value']:g} for a commitment device "
                        "that binds the later self.")
 
+    st.markdown("**Nash equilibria**")
+    pe = S.promise_equilibria(A3, B3, r)
+    lines = []
+    for e in pe["rows"]:
+        tag = "**NE and SPNE**" if e["spne"] else ("**NE, not SPNE**" if e["ne"] else "not an equilibrium")
+        lines.append(f"- (B: {e['B']}, A plans: {e['A']}) gives ({e['payoffs'][0]:g}, {e['payoffs'][1]:g}): "
+                     f"{tag}. {e['why']}.")
+    st.markdown("Without commitment (B chooses now; A plans for graduation):\n\n" + "\n".join(lines))
+    n_ne = sum(e["ne"] for e in pe["rows"])
+    msg = (f"With commitment, the SPNE is **{pe['commit_spne']}**, giving "
+           f"({pe['commit_payoffs'][0]:g}, {pe['commit_payoffs'][1]:g})." if pe["commit_spne"] == "Commit"
+           else "With commitment, A still does not commit, so nothing changes.")
+    if pe["threat_ne"]:
+        msg += (" There is also a Nash equilibrium that is not subgame perfect: B threatens to leave even if A "
+                "commits, so A never commits. The threat is not credible, because once A commits, B is better "
+                "off staying.")
+    st.caption(("The Nash equilibrium is unique. " if n_ne == 1 else f"{n_ne} Nash equilibria. ") + msg)
+
+
 # =========================================================================
 # 3. TWO SELVES
 # =========================================================================
 with tabs[2]:
     st.subheader("Current vs. Future Self")
-    st.markdown(r"Split $o = o_N + o_L$. Self-now's net gain from staying ($\Delta_N = v - c - o_N$). "
-                r"Self-later's net gain from staying ($\Delta_L = p - o_L$). "
+    st.markdown(r"Split $o = o_N + o_L$. Self-now's payoff from staying ($\Delta_N = v - c - o_N$). "
+                r"Self-later's payoff from staying ($\Delta_L = p - o_L$). "
                 r"Stay if the weighted gain $(1 - \lambda)\Delta_N + \lambda\Delta_L \ge 0$.")
     with st.expander("What the variables mean", expanded=True):
         st.markdown(
@@ -215,8 +257,8 @@ with tabs[2]:
             "| Self-later | The post-graduation self: collects the future bonus $p$ |\n"
             "| $o_N$ | Part of the outside option felt by Self-now (single life on campus) |\n"
             "| $o_L$ | Part felt by Self-later (search time lost by staying); $o = o_N + o_L$ |\n"
-            "| $\\Delta_N = v - c - o_N$ | Self-now's net gain from staying |\n"
-            "| $\\Delta_L = p - o_L$ | Self-later's net gain from staying |\n"
+            "| $\\Delta_N = v - c - o_N$ | Self-now's payoff from staying |\n"
+            "| $\\Delta_L = p - o_L$ | Self-later's payoff from staying |\n"
             "| $\\lambda$ | Weight on Self-later, from 0 to 1 (fling: small, serious: large) |\n"
             "| $\\lambda^*$ | Switch point: the weight where the decision flips |")
     c1, c2 = st.columns([1, 1.5])
@@ -230,8 +272,8 @@ with tabs[2]:
     ts = S.two_selves(v, c, p, o, lam, share)
     with c2:
         m = st.columns(4)
-        m[0].metric(r"Self-now's net gain ($\Delta_N$)", f"{ts['d_n']:+.2f}")
-        m[1].metric(r"Self-later's net gain ($\Delta_L$)", f"{ts['d_l']:+.2f}")
+        m[0].metric(r"Self-now's payoff from staying ($\Delta_N$)", f"{ts['d_n']:+.2f}")
+        m[1].metric(r"Self-later's payoff from staying ($\Delta_L$)", f"{ts['d_l']:+.2f}")
         m[2].metric("Weighted gain", f"{ts['gain']:+.2f}")
         m[3].metric(r"Switch point $\lambda^*$", "—" if ts["lam_star"] is None else f"{ts['lam_star']:.2f}")
         verdict(ts["stay"], f"At λ = {lam:.2f}: stay.", f"At λ = {lam:.2f}: break up.")
@@ -256,14 +298,14 @@ with tabs[2]:
 with tabs[3]:
     st.subheader("Simulation: 4 strategies in one dating market")
     st.markdown("Each simulated student meets partners over the window. Every period of a "
-                r"relationship is the core model's stage game; B stays iff B's net gain from staying ($\Delta_B$) is at least 0. Every strategy "
+                r"relationship is the core model's stage game; B stays iff B's payoff from staying ($\Delta_B$) is at least 0. Every strategy "
                 "faces the same partners.")
     with st.expander("What the strategies and results mean", expanded=True):
         st.markdown(
             "| Term | Meaning |\n|---|---|\n"
             "| 1 Always stay | Never break up |\n"
             "| 2 Always leave | Always break up (stays single) |\n"
-            "| 3 Threshold | Stay if your net gain from staying ($\\Delta$) is at least 0 (the core model's rule) |\n"
+            "| 3 Threshold | Stay if your payoff from staying ($\\Delta$) is at least 0 (the core model's rule) |\n"
             "| 4 Future self | Stay if the weighted gain $(1-\\lambda)\\Delta_N + \\lambda\\Delta_L \\ge 0$ |\n"
             "| Goal 1: average payoff | Average value per period: $v - c + p$ while together, $o$ while single |\n"
             "| Goal 2: P(top-10% partner) | Chance of ending with a partner in the top 10% of the pool (ranked by $v + p$) |\n"

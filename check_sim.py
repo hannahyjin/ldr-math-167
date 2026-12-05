@@ -122,6 +122,31 @@ for lam, g in [(0.2, -1.48), (0.5, 1.55), (0.8, 4.58)]:
     check(f"app two selves lambda={lam}: {g:+.2f}", math.isclose(S.two_selves(6, 8, 8.1, 3, lam)["gain"], g))
 
 # ---------------------------------------------------------------------------
+# 8b. Equilibria (paper Section 2.3 and Scenario 3)
+# ---------------------------------------------------------------------------
+print("\n-- equilibria --")
+def eq(dA_pos, dB_pos):
+    A = dict(v=6, c=0, o=3, pi=0, g=0) if dA_pos else dict(v=1, c=0, o=3, pi=0, g=0)
+    B = dict(v=6, c=0, o=3, pi=0, g=0) if dB_pos else dict(v=1, c=0, o=3, pi=0, g=0)
+    e = S.stage_game_equilibria(A, B)
+    return ({(x["A"][0], x["B"][0]) for x in e if x["ne"]}, {(x["A"][0], x["B"][0]) for x in e if x["spne"]})
+cases = {  # (NE set, SPNE set) as in the paper; S = Stay, B = Break up
+    (True, True): ({("S", "S"), ("B", "B")}, {("S", "S")}),
+    (True, False): ({("S", "B"), ("B", "B")}, {("S", "B"), ("B", "B")}),
+    (False, True): ({("B", "S"), ("B", "B")}, {("B", "S")}),
+    (False, False): ({("S", "B"), ("B", "S"), ("B", "B")}, {("S", "B"), ("B", "B")}),
+}
+for (pa, pb), (ne, sp) in cases.items():
+    got = eq(pa, pb)
+    check(f"equilibria, dA>0={pa}, dB>0={pb}", got == (ne, sp), str(got))
+pe = S.promise_equilibria(dict(v=8, c=3, o=2, g=5), dict(v=5, c=4, o=3, g=7), 6)
+check("Scenario 3: unique NE = SPNE (break up, don't move)",
+      [(x["B"], x["A"]) for x in pe["rows"] if x["ne"]] == [("Break up", "Don't move")]
+      and all(x["spne"] == x["ne"] for x in pe["rows"]))
+check("Scenario 3 with commitment: SPNE commit, (4, 8), plus non-credible threat NE",
+      pe["commit_spne"] == "Commit" and pe["commit_payoffs"] == (4, 8) and pe["threat_ne"])
+
+# ---------------------------------------------------------------------------
 # 9. Main results match the paper's Tables 1-3 (rounded as printed)
 # ---------------------------------------------------------------------------
 print("\n-- paper tables --")
