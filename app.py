@@ -43,14 +43,14 @@ def verdict(ok: bool, yes: str, no: str):
 
 st.title("Long-distance relationships: a game-theory explorer")
 
-tabs = st.tabs(["1 · Same City vs. Different Cities", "2 · The Promise to Move",
+tabs = st.tabs(["1 · Same City vs. Different Cities (Post-Grad)", "2 · The Promise to Move",
                 "3 · Current vs. Future Self", "4 · Four Strategies, Four Markets"])
 
 # =========================================================================
 # 1. CORE MODEL
 # =========================================================================
 with tabs[0]:
-    st.subheader("Scenarios 1–2: same city vs. different cities")
+    st.subheader("Scenarios 1–2: same city vs. different cities after graduation")
     st.markdown(r"Each partner stays only if their payoff from staying ($\Delta = v - c + p - o$) is at least 0, where "
                 r"$p = \pi g$ and $\pi$ is the chance of ending up in the same city. Solved by backward induction (the "
                 r"subgame-perfect Nash equilibrium), with all Nash equilibria listed below.")
