@@ -234,7 +234,7 @@ with tabs[1]:
         """root_moves: [(label, leaf payoffs or None for the child node)]; child_moves: [(label, payoffs)]."""
         hi = 'color="#1f5fb0", fontcolor="#1f5fb0", penwidth=2.6'
         lo = 'color="#888888", fontcolor="#888888"'
-        lines = ['digraph { rankdir=TB; bgcolor="transparent"; nodesep=0.5; ranksep=0.45;',
+        lines = ['digraph { rankdir=TB; bgcolor="transparent"; nodesep=0.6; ranksep=0.45; splines=line; ordering=out;',
                  'node [fontname="Helvetica", fontsize=12, color="#888888", fontcolor="#888888"];',
                  'edge [fontname="Helvetica", fontsize=11, arrowsize=0.7];',
                  f'R [label="{root}", shape=circle, width=0.45, fixedsize=true];',
@@ -278,19 +278,19 @@ with tabs[1]:
     for rr in rs:
         g_ = S.promise_game(A3, B3, float(rr))
         rows3.append({"r": rr, "No commitment": g_["no_commit"][0],
-                      "Commits first": g_["with_commit"][0], "helps": g_["commit_helps"]})
+                      "If A commits first": g_["with_commit"][0], "helps": g_["commit_helps"]})
     d3 = pd.DataFrame(rows3)
-    long3 = d3.melt(id_vars=["r"], value_vars=["No commitment", "Commits first"],
+    long3 = d3.melt(id_vars=["r"], value_vars=["No commitment", "If A commits first"],
                     var_name="Case", value_name="A's payoff")
     long3 = long3.rename(columns={"A's payoff": "payoff"})
     helped = d3[d3["helps"]]
     base3 = alt.Chart(long3).mark_line(strokeWidth=2.5).encode(
-        x=alt.X("r:Q", title="A's cost of moving, r"),
+        x=alt.X("r:Q", title="A's cost of moving, r", scale=alt.Scale(domain=[0, 15], nice=False)),
         y=alt.Y("payoff:Q", title="A's payoff"),
-        color=alt.Color("Case:N", scale=alt.Scale(domain=["No commitment", "Commits first"],
+        color=alt.Color("Case:N", scale=alt.Scale(domain=["No commitment", "If A commits first"],
                                                   range=[C2, C1]),
                         legend=alt.Legend(orient="top", title=None)),
-        strokeDash=alt.StrokeDash("Case:N", scale=alt.Scale(domain=["No commitment", "Commits first"],
+        strokeDash=alt.StrokeDash("Case:N", scale=alt.Scale(domain=["No commitment", "If A commits first"],
                                                             range=[[6, 3], [1, 0]]), legend=None),
         tooltip=[alt.Tooltip("r:Q", format=".1f"), "Case:N", alt.Tooltip("payoff:Q", format=".2f")])
     layers3 = base3
@@ -304,10 +304,10 @@ with tabs[1]:
             x="r:Q", y=alt.value(14), text="lab")
         layers3 = band + band_lab + base3
     dots = pd.DataFrame({"r": [r, r], "payoff": [pg["no_commit"][0], pg["with_commit"][0]],
-                         "Case": ["No commitment", "Commits first"]})
+                         "Case": ["No commitment", "If A commits first"]})
     layers3 = layers3 + alt.Chart(dots).mark_point(filled=True, size=110, stroke="white", strokeWidth=2).encode(
         x="r:Q", y="payoff:Q",
-        color=alt.Color("Case:N", scale=alt.Scale(domain=["No commitment", "Commits first"], range=[C2, C1]),
+        color=alt.Color("Case:N", scale=alt.Scale(domain=["No commitment", "If A commits first"], range=[C2, C1]),
                         legend=None))
     st.altair_chart(layers3.properties(height=300))
     if len(helped):
