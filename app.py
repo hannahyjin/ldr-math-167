@@ -43,14 +43,14 @@ def verdict(ok: bool, yes: str, no: str):
 
 st.title("Long-distance relationships: a game-theory explorer")
 
-tabs = st.tabs(["1 · Core model (Scenarios 1–2)", "2 · Core model (Scenario 3): The Promise",
-                "3 · Current vs. Future Self", "4 · Simulation"])
+tabs = st.tabs(["1 · Same City vs. Different Cities", "2 · The Promise to Move",
+                "3 · Current vs. Future Self", "4 · Four Strategies, Four Markets"])
 
 # =========================================================================
 # 1. CORE MODEL
 # =========================================================================
 with tabs[0]:
-    st.subheader("The stage game: A moves first, B responds")
+    st.subheader("Scenarios 1–2: same city vs. different cities")
     st.markdown(r"Each partner stays only if their payoff from staying ($\Delta = v - c + p - o$) is at least 0, where "
                 r"$p = \pi g$ and $\pi$ is the chance of ending up in the same city. Solved by backward induction (the "
                 r"subgame-perfect Nash equilibrium), with all Nash equilibria listed below.")
@@ -176,7 +176,7 @@ with tabs[0]:
 # 2. SCENARIO 3
 # =========================================================================
 with tabs[1]:
-    st.subheader("Scenario 3: one partner would have to move")
+    st.subheader("Scenario 3: one partner would have to move (the promise problem)")
     st.markdown("Their careers point to different cities. B won't move; A could move to B's city after "
                 r"graduation at cost $r$. The chance of the same city is now A's choice: $\pi = 1$ if A moves "
                 r"(only worth it if $r \le g_A$) and $\pi = 0$ if not. Without commitment B decides first, then A "
@@ -234,7 +234,7 @@ with tabs[1]:
         """root_moves: [(label, leaf payoffs or None for the child node)]; child_moves: [(label, payoffs)]."""
         hi = 'color="#1f5fb0", fontcolor="#1f5fb0", penwidth=2.6'
         lo = 'color="#888888", fontcolor="#888888"'
-        lines = ['digraph { rankdir=TB; bgcolor="transparent"; nodesep=0.6; ranksep=0.45; splines=line; ordering=out;',
+        lines = ['digraph { rankdir=TB; bgcolor="transparent"; nodesep=0.6; ranksep=0.45; splines=line; ordering=out; forcelabels=true;',
                  'node [fontname="Helvetica", fontsize=12, color="#888888", fontcolor="#888888"];',
                  'edge [fontname="Helvetica", fontsize=11, arrowsize=0.7];',
                  f'R [label="{root}", shape=circle, width=0.45, fixedsize=true];',
@@ -242,15 +242,15 @@ with tabs[1]:
         n = 0
         for lab, pay in root_moves:
             if pay is None:
-                lines.append(f'R -> C [label=" {lab}", {hi if lab == best_root else lo}];')
+                lines.append(f'R -> C [xlabel="{lab}", {hi if lab == best_root else lo}];')
             else:
                 n += 1
                 lines.append(f'L{n} [label="({fmt(pay[0])}, {fmt(pay[1])})", shape=plaintext];')
-                lines.append(f'R -> L{n} [label=" {lab}", {hi if lab == best_root else lo}];')
+                lines.append(f'R -> L{n} [xlabel="{lab}", {hi if lab == best_root else lo}];')
         for lab, pay in child_moves:
             n += 1
             lines.append(f'L{n} [label="({fmt(pay[0])}, {fmt(pay[1])})", shape=plaintext];')
-            lines.append(f'C -> L{n} [label=" {lab}", {hi if lab == best_child else lo}];')
+            lines.append(f'C -> L{n} [xlabel="{lab}", {hi if lab == best_child else lo}];')
         return "\n".join(lines) + "}"
 
     moved = (A3["v"] - A3["c"] + A3["g"] - r, B3["v"] - B3["c"] + B3["g"])
@@ -344,7 +344,7 @@ with tabs[1]:
 # 3. TWO SELVES
 # =========================================================================
 with tabs[2]:
-    st.subheader("Current vs. Future Self")
+    st.subheader("Current vs. future self: fling or serious?")
     st.markdown(r"Following the Path-in-Life game (Lecture 16), each person is split into two players: the "
                 r"current self (player 1) and the future self (player 2); for partner A these are $A_1$ and $A_2$. "
                 r"Split $o = o_1 + o_2$. The current self's payoff from staying is $\Delta_1 = v - c - o_1$ and the "
@@ -396,7 +396,7 @@ with tabs[2]:
 # 4. SIMULATION
 # =========================================================================
 with tabs[3]:
-    st.subheader("Simulation: 4 strategies in one dating market")
+    st.subheader("Simulation: one player, four strategies, four markets")
     st.markdown("Each simulated student meets partners over the window. Every period of a "
                 r"relationship is the core model's stage game; B stays iff B's payoff from staying ($\Delta_B$) is at least 0. Every strategy "
                 "faces the same partners.")
