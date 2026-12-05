@@ -273,8 +273,8 @@ with tabs[2]:
     ts = S.two_selves(v, c, p, o, lam, share)
     with c2:
         m = st.columns(4)
-        m[0].metric(r"Current self's payoff from staying ($\Delta_1$)", f"{ts['d_n']:+.2f}")
-        m[1].metric(r"Future self's payoff from staying ($\Delta_2$)", f"{ts['d_l']:+.2f}")
+        m[0].metric(r"Current self ($\Delta_1$)", f"{ts['d_n']:+.2f}")
+        m[1].metric(r"Future self ($\Delta_2$)", f"{ts['d_l']:+.2f}")
         m[2].metric(r"Weighted gain ($W$)", f"{ts['gain']:+.2f}")
         m[3].metric(r"Switch point $\lambda^*$", "—" if ts["lam_star"] is None else f"{ts['lam_star']:.2f}")
         verdict(ts["stay"], f"At λ = {lam:.2f}: stay.", f"At λ = {lam:.2f}: break up.")
