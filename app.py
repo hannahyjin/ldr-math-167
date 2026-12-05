@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import hashlib
 import importlib
 
 import ldr_sim as L
@@ -25,6 +26,9 @@ import solutions as S
 # memory, so reload ours each run to stay in sync with the code on GitHub.
 L = importlib.reload(L)
 S = importlib.reload(S)
+# Cached simulation results are keyed on the simulation code, so a change to
+# ldr_sim.py never serves results computed with an older version.
+SIM_VERSION = hashlib.md5(open(L.__file__, "rb").read()).hexdigest()
 
 st.set_page_config(page_title="LDR game theory explorer", layout="wide")
 
@@ -293,7 +297,7 @@ with tabs[3]:
                 else (pi_mean * 5, (1 - pi_mean) * 5))
 
     @st.cache_data(show_spinner="Simulating…")
-    def simulate(R, n_st, p_serious, lam_f, lam_s):
+    def simulate(R, n_st, p_serious, lam_f, lam_s, sim_version):
         old = (L.P_SERIOUS, dict(L.FutureSelfWeighted.LAMBDA))
         L.P_SERIOUS = p_serious
         L.FutureSelfWeighted.LAMBDA = {"fling": lam_f, "serious": lam_s}
@@ -303,7 +307,7 @@ with tabs[3]:
         finally:
             L.P_SERIOUS, L.FutureSelfWeighted.LAMBDA = old[0], old[1]
 
-    df = simulate(R, n_st, p_serious, lam_f, lam_s)
+    df = simulate(R, n_st, p_serious, lam_f, lam_s, SIM_VERSION)
     pretty = {"1_always_stay": "1 Always stay", "2_always_leave": "2 Always leave",
               "3_threshold": "3 Threshold", "4_future_self": "4 Future self"}
     df["Strategy"] = df.strategy.map(pretty)
