@@ -337,7 +337,7 @@ with tabs[3]:
                 color=alt.Color("Strategy:N", scale=colors, legend=None))
             t = base_.mark_text(align="left", dx=4, color="#9c9c9c", fontSize=12).encode(
                 text=alt.Text(f"{col}:Q", format=fmt))
-            return (b + t).properties(height=40 * len(d), title=title)
+            return (b + t).properties(height=alt.Step(32), title=title)
 
         st.altair_chart(bar("avg_payoff", "Goal 1: average payoff per period", ".2f"))
         st.altair_chart(bar("p_top10_partner", "Goal 2: P(end with a top-10% partner)", ".1%"))
