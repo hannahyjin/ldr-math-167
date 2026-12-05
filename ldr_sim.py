@@ -205,12 +205,12 @@ class Threshold(Strategy):
 class FutureSelfWeighted(Strategy):
     """Strategy 4: future-self weighted. Lloyd's spec (Current vs. Future Self).
 
-      Split the outside option o = o_N + o_L  (o_N = single life for the
-      college self, o_L = search time lost by the later self), then
-          Delta_N = v - c - o_N        (Self_now)
-          Delta_L = p - o_L            (Self_later)
-      Stay iff  (1 - lam) * Delta_N + lam * Delta_L >= 0,
-      where lam is the weight on Self_later, set by the relationship type:
+      Split the outside option o = o_1 + o_2  (o_1 = single life for the
+      current self A_1, o_2 = search time lost by the future self A_2), then
+          Delta_1 = v - c - o_1        (current self, player 1)
+          Delta_2 = p - o_2            (future self, player 2)
+      Stay iff  (1 - lam) * Delta_1 + lam * Delta_2 >= 0,
+      where lam is the weight on the future self, set by the relationship type:
           fling   lam = 0.2      serious   lam = 0.8   (Lloyd's example values)
       lam = 1/2 gives Delta/2, i.e. exactly strategy 3 (the core model's rule).
       o is split evenly (O_NOW_SHARE = 0.5), as in Lloyd's example.
@@ -220,8 +220,8 @@ class FutureSelfWeighted(Strategy):
     """
 
     name = "4_future_self"
-    LAMBDA = {"fling": 0.2, "serious": 0.8}  # weight on Self_later
-    O_NOW_SHARE = 0.5                        # o_N = O_NOW_SHARE * o
+    LAMBDA = {"fling": 0.2, "serious": 0.8}  # weight on the future self
+    O_NOW_SHARE = 0.5                        # o_1 = O_NOW_SHARE * o
 
     @classmethod
     def weighted_gain(cls, v, c, p, o, lam):

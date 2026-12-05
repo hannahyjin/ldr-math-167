@@ -215,13 +215,13 @@ with tabs[1]:
                 f"Committing first helps A: {pg['no_commit'][0]:g} → {pg['with_commit'][0]:g}. "
                 "This is Schelling's 'burning bridges'.",
                 f"Committing first doesn't help A ({pg['no_commit'][0]:g} → {pg['with_commit'][0]:g}).")
-        st.markdown("**Two-selves view: is the promise time-inconsistent?**")
+        st.markdown(r"**Current vs. future self: is the promise time-inconsistent?**")
         st.markdown(r"Inconsistent when $0 < r - g_A < v_A - c_A - o_A$: "
                     f"0 < {pg['gap_later']:g} < {pg['gap_now']:g} → "
                     f"**{'yes' if pg['inconsistent'] else 'no'}**.")
         if pg["inconsistent"]:
             st.caption(f"A would pay up to {pg['commitment_value']:g} for a commitment device "
-                       "that binds the later self.")
+                       "that lets the current self ($A_1$) bind the future self ($A_2$).")
 
     st.markdown("**Nash equilibria**")
     pe = S.promise_equilibria(A3, B3, r)
@@ -247,19 +247,20 @@ with tabs[1]:
 # =========================================================================
 with tabs[2]:
     st.subheader("Current vs. Future Self")
-    st.markdown(r"Split $o = o_N + o_L$. Self-now's payoff from staying ($\Delta_N = v - c - o_N$). "
-                r"Self-later's payoff from staying ($\Delta_L = p - o_L$). "
-                r"Stay if the weighted gain $(1 - \lambda)\Delta_N + \lambda\Delta_L \ge 0$.")
+    st.markdown(r"Following the Path-in-Life game (Lecture 16), each person is split into two players: the "
+                r"current self (player 1) and the future self (player 2); for partner A these are $A_1$ and $A_2$. "
+                r"Split $o = o_1 + o_2$. The current self's payoff from staying is $\Delta_1 = v - c - o_1$ and the "
+                r"future self's is $\Delta_2 = p - o_2$. Stay if the weighted gain "
+                r"$W = (1 - \lambda)\Delta_1 + \lambda\Delta_2 \ge 0$.")
     with st.expander("What the variables mean", expanded=True):
         st.markdown(
             "| Symbol | Meaning |\n|---|---|\n"
-            "| Self-now | The college self: feels $v$ and $c$ |\n"
-            "| Self-later | The post-graduation self: collects the future bonus $p$ |\n"
-            "| $o_N$ | Part of the outside option felt by Self-now (single life on campus) |\n"
-            "| $o_L$ | Part felt by Self-later (search time lost by staying); $o = o_N + o_L$ |\n"
-            "| $\\Delta_N = v - c - o_N$ | Self-now's payoff from staying |\n"
-            "| $\\Delta_L = p - o_L$ | Self-later's payoff from staying |\n"
-            "| $\\lambda$ | Weight on Self-later, from 0 to 1 (fling: small, serious: large) |\n"
+            "| $A_1$, $A_2$ | A's current self (player 1, the college self: feels $v$ and $c$) and future self (player 2, collects the future bonus $p$) |\n"
+            "| $o_1$ | Part of the outside option felt by the current self (single life on campus) |\n"
+            "| $o_2$ | Part felt by the future self (search time lost by staying); $o = o_1 + o_2$ |\n"
+            "| $\\Delta_1 = v - c - o_1$ | Current self's payoff from staying |\n"
+            "| $\\Delta_2 = p - o_2$ | Future self's payoff from staying |\n"
+            "| $\\lambda$ | Weight on the future self, from 0 to 1 (fling: small, serious: large); $\\lambda = w/(1+w)$ for Lecture 16's weight $w$ |\n"
             "| $\\lambda^*$ | Switch point: the weight where the decision flips |")
     c1, c2 = st.columns([1, 1.5])
     with c1:
@@ -267,14 +268,14 @@ with tabs[2]:
         c = st.slider("c", 0.0, 15.0, 8.0, 0.5, key="ts_c")
         o = st.slider("o", 0.0, 15.0, 3.0, 0.5, key="ts_o")
         p = st.slider("p (future bonus)", 0.0, 20.0, 8.1, 0.1, key="ts_p")
-        share = st.slider(r"Share of $o$ felt by Self-now ($o_N / o$)", 0.0, 1.0, 0.5, 0.05)
-        lam = st.slider(r"$\lambda$: weight on Self-later", 0.0, 1.0, 0.5, 0.01)
+        share = st.slider(r"Share of $o$ felt by the current self ($o_1 / o$)", 0.0, 1.0, 0.5, 0.05)
+        lam = st.slider(r"$\lambda$: weight on the future self", 0.0, 1.0, 0.5, 0.01)
     ts = S.two_selves(v, c, p, o, lam, share)
     with c2:
         m = st.columns(4)
-        m[0].metric(r"Self-now's payoff from staying ($\Delta_N$)", f"{ts['d_n']:+.2f}")
-        m[1].metric(r"Self-later's payoff from staying ($\Delta_L$)", f"{ts['d_l']:+.2f}")
-        m[2].metric("Weighted gain", f"{ts['gain']:+.2f}")
+        m[0].metric(r"Current self's payoff from staying ($\Delta_1$)", f"{ts['d_n']:+.2f}")
+        m[1].metric(r"Future self's payoff from staying ($\Delta_2$)", f"{ts['d_l']:+.2f}")
+        m[2].metric(r"Weighted gain ($W$)", f"{ts['gain']:+.2f}")
         m[3].metric(r"Switch point $\lambda^*$", "—" if ts["lam_star"] is None else f"{ts['lam_star']:.2f}")
         verdict(ts["stay"], f"At λ = {lam:.2f}: stay.", f"At λ = {lam:.2f}: break up.")
         st.markdown(f"**{ts['quadrant']}**")
@@ -306,7 +307,7 @@ with tabs[3]:
             "| 1 Always stay | Never break up |\n"
             "| 2 Always leave | Always break up (stays single) |\n"
             "| 3 Threshold | Stay if your payoff from staying ($\\Delta$) is at least 0 (the core model's rule) |\n"
-            "| 4 Future self | Stay if the weighted gain $(1-\\lambda)\\Delta_N + \\lambda\\Delta_L \\ge 0$ |\n"
+            "| 4 Future self | Stay if the weighted gain $(1-\\lambda)\\Delta_1 + \\lambda\\Delta_2 \\ge 0$ |\n"
             "| Goal 1: average payoff | Average value per period: $v - c + p$ while together, $o$ while single |\n"
             "| Goal 2: P(top-10% partner) | Chance of ending with a partner in the top 10% of the pool (ranked by $v + p$) |\n"
             "| Goal 3: P(partner at end) | Chance of being with anyone at the end of the window |\n"

@@ -5,7 +5,7 @@ Pure Python (no Streamlit), so it can be tested on its own.
   stage_game ........ Anthony, Sections 1-2: backward induction, Scenarios 1-2
   same_city_cutoff .. Anthony: chance of the same city needed to stay
   promise_game ...... Anthony, Scenario 3 (+ Lloyd's self-commitment view)
-  two_selves ........ Lloyd: Delta_N, Delta_L, weighted gain, switch point
+  two_selves ........ current vs. future self: Delta_1, Delta_2, weighted gain, switch point
 """
 
 from __future__ import annotations
@@ -122,9 +122,9 @@ def two_selves(v, c, p, o, lam, o_now_share=0.5) -> dict:
     elif d_n < 0 and d_l < 0:
         quadrant = "Agree: break up"
     elif d_n >= 0:
-        quadrant = "Conflict: stay too long (Self-now wants to stay, Self-later to leave)"
+        quadrant = "Conflict: stay too long (the current self wants to stay, the future self to leave)"
     else:
-        quadrant = "Conflict: leave too early (Self-now wants to leave, Self-later to stay)"
+        quadrant = "Conflict: leave too early (the current self wants to leave, the future self to stay)"
     return {"o_n": o_n, "o_l": o_l, "d_n": d_n, "d_l": d_l, "gain": gain,
             "stay": gain >= 0, "lam_star": lam_star, "quadrant": quadrant}
 
