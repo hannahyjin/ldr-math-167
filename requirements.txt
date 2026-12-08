@@ -1,5 +1,6 @@
-streamlit>=1.33
+streamlit>=1.36
 numpy
 pandas
 altair
 matplotlib
+anthropic>=2.17
