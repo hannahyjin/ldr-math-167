@@ -4,19 +4,16 @@ Math 167 Final Project: interactive explorer.
 Run:   pip install streamlit numpy pandas altair
        streamlit run app.py
 
-Tabs: Core model (Scenarios 1-2) · Scenario 3 (promise) · Current vs. future self
-      · Simulation (4 strategies x 4 markets)
+Tabs: Scenarios 1-2 (same vs. different city) · Scenario 3 (the promise to move)
+      · Current vs. future self
 All math comes from ldr_sim.py and solutions.py, the same code as the paper.
 """
-
-from dataclasses import replace
 
 import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-import hashlib
 import importlib
 
 import ldr_sim as L
@@ -26,9 +23,6 @@ import solutions as S
 # memory, so reload ours each run to stay in sync with the code on GitHub.
 L = importlib.reload(L)
 S = importlib.reload(S)
-# Cached simulation results are keyed on the simulation code, so a change to
-# ldr_sim.py never serves results computed with an older version.
-SIM_VERSION = hashlib.md5(open(L.__file__, "rb").read()).hexdigest()
 
 st.set_page_config(page_title="LDR game theory explorer", layout="wide")
 
@@ -44,7 +38,7 @@ def verdict(ok: bool, yes: str, no: str):
 st.title("Long-distance relationships: a game-theory explorer")
 
 tabs = st.tabs(["1 · Same City vs. Different Cities (Post-Grad)", "2 · The Promise to Move",
-                "3 · Current vs. Future Self", "4 · Four Strategies, Four Markets"])
+                "3 · Current vs. Future Self"])
 
 # =========================================================================
 # 1. CORE MODEL
@@ -405,108 +399,3 @@ with tabs[2]:
             tooltip=[alt.Tooltip("λ:Q", format=".2f"), alt.Tooltip("gain:Q", format="+.2f")])
         zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#888", strokeDash=[4, 3]).encode(y="y:Q")
         st.altair_chart((ch + zero).properties(height=220, title="Stay above the dashed line"))
-
-# =========================================================================
-# 4. SIMULATION
-# =========================================================================
-with tabs[3]:
-    st.subheader("Simulation: one player, four strategies, four markets")
-    st.markdown("Each simulated student meets partners over the window. Every period of a "
-                r"relationship is the core model's stage game; B stays iff B's payoff from staying ($\Delta_B$) is at least 0. Every strategy "
-                "faces the same partners.")
-    with st.expander("What the strategies and results mean", expanded=True):
-        st.markdown(
-            "| Term | Meaning |\n|---|---|\n"
-            "| 1 Always stay | Never break up |\n"
-            "| 2 Always leave | Always break up (stays single) |\n"
-            "| 3 Threshold | Stay if your payoff from staying ($\\Delta$) is at least 0 (the core model's rule) |\n"
-            "| 4 Future self | Stay if the weighted gain $(1-\\lambda)\\Delta_1 + \\lambda\\Delta_2 \\ge 0$ |\n"
-            "| Goal 1: average payoff | Average value per period: $v - c + p$ while together, $o$ while single |\n"
-            "| Goal 2: P(top-10% partner) | Chance of ending with a partner in the top 10% of the pool (ranked by $v + p$) |\n"
-            "| Goal 3: P(partner at end) | Chance of being with anyone at the end of the window |\n"
-            "| Relationship length | Average number of periods a relationship lasts |")
-    base = {R.name: R for R in L.REGIMES}
-    c1, c2 = st.columns([1, 2])
-    with c1:
-        name = st.selectbox("Market", list(base), format_func=lambda s: s.replace("_", " ").title())
-        R0 = base[name]
-        with st.expander("Market parameters", expanded=False):
-            T = st.slider("Periods in the window (T)", 5, 40, R0.T)
-            meet = st.slider("Chance of meeting someone per period", 0.05, 1.0, R0.meet_rate, 0.05)
-            o_mean = st.slider("Outside option o (mean)", 0.0, 10.0, R0.o_mean, 0.5)
-            v_mean = st.slider("v (mean)", 0.0, 15.0, R0.v_mean, 0.5)
-            c_mean = st.slider("c (mean)", 0.0, 15.0, R0.c_mean, 0.5)
-            g_mean = st.slider("Gain after graduation (mean)", 0.0, 20.0, R0.g_mean, 0.5)
-            pi_mean = st.slider("Average chance of the same city (mean of π)", 0.05, 0.95,
-                                round(R0.pi_beta[0] / sum(R0.pi_beta), 2), 0.01)
-            exit_h = st.slider("Chance a partner disappears per period", 0.0, 0.8, R0.exit_hazard, 0.05)
-            drift = st.slider("How much v changes per period (sd)", 0.0, 3.0, R0.v_drift_sd, 0.25)
-        with st.expander("Strategy settings", expanded=False):
-            p_serious = st.slider("Strategy 4: share of serious relationships", 0.0, 1.0, 0.5, 0.05)
-            lam_f = st.slider("Strategy 4: λ for a fling", 0.0, 1.0, 0.2, 0.05)
-            lam_s = st.slider("Strategy 4: λ for a serious relationship", 0.0, 1.0, 0.8, 0.05)
-        n_st = st.select_slider("Students simulated", [500, 1000, 2000, 5000], value=1000)
-
-    R = replace(R0, T=T, meet_rate=meet, o_mean=o_mean, v_mean=v_mean, c_mean=c_mean,
-                g_mean=g_mean, exit_hazard=exit_h, v_drift_sd=drift,
-                pi_beta=R0.pi_beta if abs(pi_mean - R0.pi_beta[0] / sum(R0.pi_beta)) < 0.006
-                else (pi_mean * 5, (1 - pi_mean) * 5))
-
-    @st.cache_data(show_spinner="Simulating…")
-    def simulate(R, n_st, p_serious, lam_f, lam_s, sim_version):
-        old = (L.P_SERIOUS, dict(L.FutureSelfWeighted.LAMBDA))
-        L.P_SERIOUS = p_serious
-        L.FutureSelfWeighted.LAMBDA = {"fling": lam_f, "serious": lam_s}
-        try:
-            strats = [L.AlwaysStay, L.AlwaysLeave, L.Threshold, L.FutureSelfWeighted]
-            return L.run(n_students=n_st, strategies=strats, regimes=[R])
-        finally:
-            L.P_SERIOUS, L.FutureSelfWeighted.LAMBDA = old[0], old[1]
-
-    df = simulate(R, n_st, p_serious, lam_f, lam_s, SIM_VERSION)
-    pretty = {"1_always_stay": "1 Always stay", "2_always_leave": "2 Always leave",
-              "3_threshold": "3 Threshold", "4_future_self": "4 Future self"}
-    df["Strategy"] = df.strategy.map(pretty)
-
-    with c2:
-        bp = df.loc[df.avg_payoff.idxmax()]
-        bt = df.loc[df.p_top10_partner.idxmax()]
-        be = df.loc[df.p_with_partner_at_end.idxmax()]
-        st.markdown("**Best strategy for each goal in this market**")
-        m = st.columns(3)
-        m[0].metric("Goal 1: enjoy the whole window", bp.Strategy)
-        m[0].caption(f"Average payoff {bp.avg_payoff:.2f} per period")
-        m[1].metric("Goal 2: one of the best partners", bt.Strategy)
-        m[1].caption(f"Top-10% partner {bt.p_top10_partner:.1%} of the time")
-        m[2].metric("Goal 3: someone at all", be.Strategy)
-        m[2].caption(f"With a partner at the end {be.p_with_partner_at_end:.1%} of the time")
-
-        colors = alt.Scale(domain=list(pretty.values()), range=[C1, "#9c9c9c", C3, C4])
-
-        def bar(col, title, fmt):
-            d = df[["Strategy", col]].copy()
-            base_ = alt.Chart(d).encode(
-                y=alt.Y("Strategy:N", sort=list(pretty.values()), title=None, axis=alt.Axis(labelLimit=260)),
-                x=alt.X(f"{col}:Q", title=title, axis=alt.Axis(format=fmt)),
-                tooltip=["Strategy", alt.Tooltip(f"{col}:Q", format=fmt)])
-            b = base_.mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, height=18).encode(
-                color=alt.Color("Strategy:N", scale=colors, legend=None))
-            t = base_.mark_text(align="left", dx=4, color="#9c9c9c", fontSize=12).encode(
-                text=alt.Text(f"{col}:Q", format=fmt))
-            return (b + t).properties(height=alt.Step(32), title=title)
-
-        st.altair_chart(bar("avg_payoff", "Goal 1: average payoff per period", ".2f"))
-        st.altair_chart(bar("p_top10_partner", "Goal 2: P(end with a top-10% partner)", ".1%"))
-        st.altair_chart(bar("p_with_partner_at_end", "Goal 3: P(with a partner at the end)", ".1%"))
-        st.altair_chart(bar("avg_rel_length", "Average relationship length (periods)", ".1f"))
-
-    st.markdown("**Full table**")
-    show = df[["Strategy", "avg_payoff", "payoff_se", "p_top10_partner",
-               "p_with_partner_at_end", "avg_rel_length"]].rename(columns={
-        "avg_payoff": "Avg payoff", "payoff_se": "± SE", "p_top10_partner": "P(top-10%)",
-        "p_with_partner_at_end": "P(with partner at end)", "avg_rel_length": "Avg length"})
-    st.dataframe(show.style.format({"Avg payoff": "{:.3f}", "± SE": "{:.3f}", "P(top-10%)": "{:.1%}",
-                                    "P(with partner at end)": "{:.1%}", "Avg length": "{:.2f}"}),
-                 hide_index=True)
-    st.caption("Parameter values are placeholders until the group finalizes them. "
-               "Note: the code adds the full v − c + p every period a couple is together.")
