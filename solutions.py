@@ -2,9 +2,9 @@
 Closed-form solutions for every section of the Math 167 LDR project.
 Pure Python (no Streamlit), so it can be tested on its own.
 
-  stage_game ........ Anthony, Sections 1-2: backward induction, Scenarios 1-2
-  same_city_cutoff .. Anthony: chance of the same city needed to stay
-  promise_game ...... Anthony, Scenario 3 (+ Lloyd's self-commitment view)
+  stage_game ........ Sections 1-2: backward induction, Scenarios 1-2
+  same_city_cutoff .. chance of the same city needed to stay
+  promise_game ...... Scenario 3 (+ self-commitment view)
   two_selves ........ current vs. future self: Delta_1, Delta_2, weighted gain, switch point
 """
 
