@@ -18,17 +18,14 @@ import streamlit as st
 
 import hashlib
 import importlib
-import os
 
 import ldr_sim as L
-import llm_setup as LLM
 import solutions as S
 
 # Streamlit Cloud reruns app.py after a git push but keeps imported modules in
 # memory, so reload ours each run to stay in sync with the code on GitHub.
 L = importlib.reload(L)
 S = importlib.reload(S)
-LLM = importlib.reload(LLM)
 # Cached simulation results are keyed on the simulation code, so a change to
 # ldr_sim.py never serves results computed with an older version.
 SIM_VERSION = hashlib.md5(open(L.__file__, "rb").read()).hexdigest()
@@ -44,83 +41,7 @@ def verdict(ok: bool, yes: str, no: str):
     (st.success if ok else st.error)(("✅ " if ok else "❌ ") + (yes if ok else no))
 
 
-def slider(label, key, default, spec=None):
-    """A slider whose range comes from LLM.SPEC and whose value lives only in session state,
-    so the 'Describe your situation' box can set it (even before it first renders)."""
-    lo, hi, step = LLM.SPEC[spec or key]
-    st.session_state.setdefault(key, default)
-    return st.slider(label, lo, hi, step=step, key=key)
-
-
 st.title("Long-distance relationships: a game-theory explorer")
-
-# =========================================================================
-# DESCRIBE YOUR SITUATION: Claude sets the sliders on every tab
-# =========================================================================
-LLM_MAX_CALLS = 10   # per browser session, since calls are billed to the app's key
-
-
-def llm_api_key():
-    try:
-        key = st.secrets.get("ANTHROPIC_API_KEY")
-    except Exception:   # no secrets file at all
-        key = None
-    return key or os.environ.get("ANTHROPIC_API_KEY")
-
-
-@st.cache_data(show_spinner=False, max_entries=200)
-def llm_suggest(text):
-    # Cached on the text, so asking the same thing twice isn't billed twice.
-    return LLM.suggest(text, llm_api_key()).model_dump()
-
-
-def apply_llm():
-    # Runs as a button callback, before the widgets render, so it may set their values.
-    text = st.session_state.get("llm_text", "").strip()
-    if not text:
-        st.session_state.llm_result = {"error": "Describe your situation first."}
-        return
-    st.session_state.llm_calls = st.session_state.get("llm_calls", 0) + 1
-    try:
-        with st.spinner("Claude is reading your description…"):
-            s = LLM.Suggestion.model_validate(llm_suggest(text))
-    except LLM.LLMError as e:
-        st.session_state.llm_result = {"error": str(e)}
-        return
-    st.session_state.update(LLM.to_session_updates(s))
-    st.session_state.llm_result = s.model_dump()
-
-
-with st.container(border=True):
-    has_key = bool(llm_api_key())
-    calls_left = LLM_MAX_CALLS - st.session_state.get("llm_calls", 0)
-    st.markdown("**Describe your situation**, and Claude will set the sliders on every tab.")
-    st.text_area("Your situation", key="llm_text", max_chars=2000, height=100, label_visibility="collapsed",
-                 disabled=not has_key,
-                 placeholder="We're both seniors and have been together two years. I have an offer in New York; "
-                             "she's waiting to hear from Boston and San Francisco. FaceTime every night is "
-                             "fine, but flights are expensive…")
-    b, note = st.columns([1, 4], vertical_alignment="center")
-    b.button("Set the sliders", type="primary", on_click=apply_llm,
-             disabled=not has_key or calls_left <= 0)
-    if not has_key:
-        note.caption("Turned off: add `ANTHROPIC_API_KEY` to the app's secrets to use it.")
-    elif calls_left <= 0:
-        note.caption("You've used all the descriptions for this session. Reload the page to start over.")
-    else:
-        note.caption(f"Claude picks the values, and the app does the math. You can still drag any slider "
-                     f"afterwards. {calls_left} left this session.")
-    res = st.session_state.get("llm_result")
-    if res and "error" in res:
-        st.error(res["error"])
-    elif res:
-        with st.expander("Why these values", expanded=True):
-            st.markdown(res["reasoning"])
-            st.markdown(f"- **Tab 1:** {res['core']['notes']}\n"
-                        f"- **Tab 2:** {res['promise']['notes']}\n"
-                        f"- **Tab 3:** {res['selves']['notes']}\n"
-                        + (f"- **Tab 4:** {res['sim']['notes']}" if res["sim"] else
-                           "- **Tab 4:** left as it was, since the description doesn't say much about the wider dating market."))
 
 tabs = st.tabs(["1 · Same City vs. Different Cities (Post-Grad)", "2 · The Promise to Move",
                 "3 · Current vs. Future Self", "4 · Four Strategies, Four Markets"])
@@ -148,17 +69,17 @@ with tabs[0]:
                                      "Scenario 2: diverging careers (π = 5%)", "Custom"],
                       horizontal=True, key="core_preset")
     pi0 = 0.9 if preset.startswith("Scenario 1") else 0.05
-    st.session_state.setdefault("core_same", True)
-    same = st.checkbox("Same values for both partners (as in the core model's example)", key="core_same")
+    same = st.checkbox("Same values for both partners (as in the core model's example)", value=True)
 
     def partner_inputs(who, col, key):
         with col:
             st.markdown(f"**Partner {who}**")
-            v = slider("v: value of the relationship now", f"v{key}", 6.0)
-            c = slider("c: distance cost", f"c{key}", 8.0)
-            o = slider("o: outside option (single life)", f"o{key}", 3.0)
-            pi = slider("π: chance of ending up in the same city", f"pi{key}{preset}", pi0, spec=f"pi{key}")
-            g = slider("g: gain from being together", f"g{key}", 9.0)
+            v = st.slider("v: value of the relationship now", 0.0, 15.0, 6.0, 0.5, key=f"v{key}")
+            c = st.slider("c: distance cost", 0.0, 15.0, 8.0, 0.5, key=f"c{key}")
+            o = st.slider("o: outside option (single life)", 0.0, 15.0, 3.0, 0.5, key=f"o{key}")
+            pi = st.slider("π: chance of ending up in the same city", 0.0, 1.0,
+                           pi0, 0.01, key=f"pi{key}{preset}")
+            g = st.slider("g: gain from being together", 0.0, 20.0, 9.0, 0.5, key=f"g{key}")
         return dict(v=v, c=c, o=o, pi=pi, g=g)
 
     colA, colB, colR = st.columns([1, 1, 1.4])
@@ -273,17 +194,17 @@ with tabs[1]:
     c1, c2, c3 = st.columns([1, 1, 1.5])
     with c1:
         st.markdown("**A (could move)**")
-        A3 = dict(v=slider(r"$v_A$: value now", "s3vA", 8.0),
-                  c=slider(r"$c_A$: distance cost", "s3cA", 3.0),
-                  o=slider(r"$o_A$: single life", "s3oA", 2.0),
-                  g=slider(r"$g_A$: gain after graduation", "s3gA", 5.0))
-        r = slider(r"$r$: A's cost of moving", "s3r", 6.0)
+        A3 = dict(v=st.slider(r"$v_A$: value now", 0.0, 15.0, 8.0, 0.5, key="s3vA"),
+                  c=st.slider(r"$c_A$: distance cost", 0.0, 15.0, 3.0, 0.5, key="s3cA"),
+                  o=st.slider(r"$o_A$: single life", 0.0, 15.0, 2.0, 0.5, key="s3oA"),
+                  g=st.slider(r"$g_A$: gain after graduation", 0.0, 15.0, 5.0, 0.5, key="s3gA"))
+        r = st.slider(r"$r$: A's cost of moving", 0.0, 15.0, 6.0, 0.5, key="s3r")
     with c2:
         st.markdown("**B (won't move)**")
-        B3 = dict(v=slider(r"$v_B$: value now", "s3vB", 5.0),
-                  c=slider(r"$c_B$: distance cost", "s3cB", 4.0),
-                  o=slider(r"$o_B$: single life", "s3oB", 3.0),
-                  g=slider(r"$g_B$: gain after graduation", "s3gB", 7.0))
+        B3 = dict(v=st.slider(r"$v_B$: value now", 0.0, 15.0, 5.0, 0.5, key="s3vB"),
+                  c=st.slider(r"$c_B$: distance cost", 0.0, 15.0, 4.0, 0.5, key="s3cB"),
+                  o=st.slider(r"$o_B$: single life", 0.0, 15.0, 3.0, 0.5, key="s3oB"),
+                  g=st.slider(r"$g_B$: gain after graduation", 0.0, 15.0, 7.0, 0.5, key="s3gB"))
     pg = S.promise_game(A3, B3, r)
     with c3:
         st.markdown("**Without commitment (backward induction)**")
@@ -456,12 +377,12 @@ with tabs[2]:
             "| $\\lambda^*$ | Switch point: the weight where the decision flips |")
     c1, c2 = st.columns([1, 1.5])
     with c1:
-        v = slider("v", "ts_v", 6.0)
-        c = slider("c", "ts_c", 8.0)
-        o = slider("o", "ts_o", 3.0)
-        p = slider("p (future bonus)", "ts_p", 8.1)
-        share = slider(r"Share of $o$ felt by the current self ($o_1 / o$)", "ts_share", 0.5)
-        lam = slider(r"$\lambda$: weight on the future self", "ts_lam", 0.5)
+        v = st.slider("v", 0.0, 15.0, 6.0, 0.5, key="ts_v")
+        c = st.slider("c", 0.0, 15.0, 8.0, 0.5, key="ts_c")
+        o = st.slider("o", 0.0, 15.0, 3.0, 0.5, key="ts_o")
+        p = st.slider("p (future bonus)", 0.0, 20.0, 8.1, 0.1, key="ts_p")
+        share = st.slider(r"Share of $o$ felt by the current self ($o_1 / o$)", 0.0, 1.0, 0.5, 0.05)
+        lam = st.slider(r"$\lambda$: weight on the future self", 0.0, 1.0, 0.5, 0.01)
     ts = S.two_selves(v, c, p, o, lam, share)
     with c2:
         m = st.columns(4)
@@ -507,29 +428,23 @@ with tabs[3]:
     base = {R.name: R for R in L.REGIMES}
     c1, c2 = st.columns([1, 2])
     with c1:
-        name = st.selectbox("Market", list(base), key="sim_market",
-                            format_func=lambda s: s.replace("_", " ").title())
+        name = st.selectbox("Market", list(base), format_func=lambda s: s.replace("_", " ").title())
         R0 = base[name]
-
-        def msl(label, stem, default):
-            # Market sliders: the key includes the market, so each market keeps its own defaults.
-            return slider(label, f"{stem}_{name}", default, spec=stem)
-
         with st.expander("Market parameters", expanded=False):
-            T = msl("Periods in the window (T)", "sim_T", R0.T)
-            meet = msl("Chance of meeting someone per period", "sim_meet", R0.meet_rate)
-            o_mean = msl("Outside option o (mean)", "sim_o_mean", R0.o_mean)
-            v_mean = msl("v (mean)", "sim_v_mean", R0.v_mean)
-            c_mean = msl("c (mean)", "sim_c_mean", R0.c_mean)
-            g_mean = msl("Gain after graduation (mean)", "sim_g_mean", R0.g_mean)
-            pi_mean = msl("Average chance of the same city (mean of π)", "sim_pi_mean",
-                          round(R0.pi_beta[0] / sum(R0.pi_beta), 2))
-            exit_h = msl("Chance a partner disappears per period", "sim_exit_h", R0.exit_hazard)
-            drift = msl("How much v changes per period (sd)", "sim_drift", R0.v_drift_sd)
+            T = st.slider("Periods in the window (T)", 5, 40, R0.T)
+            meet = st.slider("Chance of meeting someone per period", 0.05, 1.0, R0.meet_rate, 0.05)
+            o_mean = st.slider("Outside option o (mean)", 0.0, 10.0, R0.o_mean, 0.5)
+            v_mean = st.slider("v (mean)", 0.0, 15.0, R0.v_mean, 0.5)
+            c_mean = st.slider("c (mean)", 0.0, 15.0, R0.c_mean, 0.5)
+            g_mean = st.slider("Gain after graduation (mean)", 0.0, 20.0, R0.g_mean, 0.5)
+            pi_mean = st.slider("Average chance of the same city (mean of π)", 0.05, 0.95,
+                                round(R0.pi_beta[0] / sum(R0.pi_beta), 2), 0.01)
+            exit_h = st.slider("Chance a partner disappears per period", 0.0, 0.8, R0.exit_hazard, 0.05)
+            drift = st.slider("How much v changes per period (sd)", 0.0, 3.0, R0.v_drift_sd, 0.25)
         with st.expander("Strategy settings", expanded=False):
-            p_serious = slider("Strategy 4: share of serious relationships", "sim_p_serious", 0.5)
-            lam_f = slider("Strategy 4: λ for a fling", "sim_lam_f", 0.2)
-            lam_s = slider("Strategy 4: λ for a serious relationship", "sim_lam_s", 0.8)
+            p_serious = st.slider("Strategy 4: share of serious relationships", 0.0, 1.0, 0.5, 0.05)
+            lam_f = st.slider("Strategy 4: λ for a fling", 0.0, 1.0, 0.2, 0.05)
+            lam_s = st.slider("Strategy 4: λ for a serious relationship", 0.0, 1.0, 0.8, 0.05)
         n_st = st.select_slider("Students simulated", [500, 1000, 2000, 5000], value=1000)
 
     R = replace(R0, T=T, meet_rate=meet, o_mean=o_mean, v_mean=v_mean, c_mean=c_mean,
